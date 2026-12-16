@@ -12,5 +12,7 @@ if TYPE_CHECKING:
 
 def register_tools(server: MCPServer, services: Services) -> None:
     from eve_mcp.tools.character import register_character_tools
+    from eve_mcp.tools.fit import register_fit_tools
 
     register_character_tools(server, services)
+    register_fit_tools(server, services)
