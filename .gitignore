@@ -1,0 +1,31 @@
+# Secrets und instanzspezifische Konfiguration – niemals committen
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Laufzeitdaten
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Editor/OS
+.idea/
+.vscode/
+.DS_Store
