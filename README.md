@@ -1,2 +1,458 @@
-# eve-online_mcp
-An eve-online MCP for Claude
+# eve-mcp – EVE Online für Claude
+
+Ein selbst gehosteter **MCP-Server** (Model Context Protocol), über den Claude die Daten deiner
+EVE-Online-Charaktere lesen kann: Standort, Skills, Assets, Wallet, Marktorders, Fittings – dazu
+Marktpreise, Routen und statische Spieldaten. Der Server läuft als Docker-Container auf einem
+eigenen Debian-Server hinter nginx und wird in Claude (Web, Desktop, Mobil) als
+**Custom Connector** eingebunden.
+
+- **Nur lesend.** Es werden ausschließlich lesende ESI-Scopes angefordert. Der Server kann nichts im
+  Spiel verändern (keine Wegpunkte, keine Fits, keine Mails).
+- **Nur für dich.** Zugriff auf `/mcp` nur mit Bearer-Token; nur freigegebene Charaktere
+  (Allowlist).
+- **Ohne persönliche Daten im Repo.** Domain, Character-IDs, Schlüssel und Kontaktadresse stehen
+  ausschließlich in der `.env` auf dem Server.
+
+> Detaillierte Beschreibung von Architektur, Tools, Sicherheitsmodell und Betrieb: [DOCS.md](DOCS.md).
+> Anforderungen: [docs/SPEC.md](docs/SPEC.md), Design-Entscheidungen: [docs/DESIGN.md](docs/DESIGN.md).
+
+---
+
+## Inhalt
+
+1. [Was kann der Server?](#was-kann-der-server)
+2. [Wie funktioniert er?](#wie-funktioniert-er)
+3. [Sicherheit in Kürze](#sicherheit-in-kürze)
+4. [Voraussetzungen](#voraussetzungen)
+5. [Einrichtung in 10 Schritten](#einrichtung-in-10-schritten)
+6. [Updates und Rollback](#updates-und-rollback)
+7. [Fehlerbehebung](#fehlerbehebung)
+8. [Grenzen](#grenzen)
+9. [Entwicklung](#entwicklung)
+10. [Lizenz](#lizenz)
+
+---
+
+## Was kann der Server?
+
+Claude wählt die passenden Tools selbst aus; du fragst einfach in normaler Sprache. Spielbegriffe
+(Item-, Schiffs- und Systemnamen) sind englisch wie im Spiel. Alle Charakter-Tools haben einen
+optionalen Parameter `character` (Name oder Character-ID); ohne Angabe gilt der erste Charakter
+aus `ALLOWED_CHARACTER_IDS`.
+
+| Tool | Liefert | Beispiel-Frage an Claude |
+|---|---|---|
+| `character_overview` | Corp/Allianz, Sicherheitsstatus, Standort, Schiff, online, ISK, Skillpunkte | „Wo bin ich gerade und mit welchem Schiff?“ |
+| `get_skills` | Trainierte Skills mit Stufe und SP, filterbar nach Name oder Gruppe | „Welche Gunnery-Skills habe ich schon auf V?“ |
+| `get_skill_queue` | Skill-Queue mit Endzeiten und Restzeit | „Wann läuft meine Skill-Queue leer?“ |
+| `get_assets` | Assets gruppiert nach Standort (mit Sicherheitsstatus) | „Wo liegen überall meine Thorax?“ |
+| `get_wallet` | Saldo, Journal, Transaktionen, Einnahmen/Ausgaben (1–30 Tage) | „Wie viel ISK habe ich diese Woche verdient?“ |
+| `get_market_orders` | Eigene offene Kauf- und Verkaufsorders | „Welche meiner Verkaufsorders laufen bald aus?“ |
+| `get_standings` | Standings zu Fraktionen, NPC-Corps und Agenten | „Wie stehe ich bei der Caldari State?“ |
+| `get_loyalty_points` | Loyalty Points je NPC-Corp | „Wie viele LP habe ich bei der Federation Navy?“ |
+| `get_fittings` | Im Spiel gespeicherte Fittings inkl. EFT-Text | „Zeig mir meine gespeicherten Vexor-Fits.“ |
+| `check_fit` | Kann der Charakter einen Fit fliegen? Fehlende Skills, Trainingszeit, Reihenfolge | „Kann ich diesen Fit fliegen? *(EFT einfügen)*“ |
+| `get_type_info` | Item-/Schiffsdaten: Fitting-Werte, Slots, benötigte Skills, Attribute | „Wie viel CPU und Powergrid hat eine Vexor?“ |
+| `resolve_names` | Namen ↔ IDs (Items, Systeme, Stationen, Charaktere, Corps …) | „Welche Type-ID hat Tritanium?“ |
+| `get_market_prices` | Bester Kauf-/Verkaufspreis, Spread und Volumen an einem Hub oder in einer Region | „Was kosten Tritanium und Pyerite gerade in Jita?“ |
+| `get_route` | Route mit Sicherheitsstatus und Kills/Sprüngen der letzten Stunde | „Wie komme ich möglichst sicher von Dodixie nach Jita?“ |
+| `get_system_info` | Region, Sicherheitsstatus, NPC-Stationen, aktuelle Aktivität | „Ist in Tama gerade viel los?“ |
+
+Handelsknoten für `get_market_prices`: `jita`, `amarr`, `dodixie`, `rens`, `hek` (Standard aus
+`DEFAULT_HUB`). Jede Antwort enthält `as_of` und `cached_until`; stammen Daten aus einem älteren
+Cache oder ist eine Antwort unvollständig, steht das als `stale`/`partial` mit Hinweis dabei.
+
+---
+
+## Wie funktioniert er?
+
+```text
+Claude (Web / Desktop / Mobil)
+        │  HTTPS · Authorization: Bearer <MCP_API_TOKEN>
+        ▼
+nginx auf dem Host ── TLS (certbot) · Basic Auth für /auth/login und /auth/status
+        │             · Logs mit gekürzten IPs
+        │  http://127.0.0.1:8000
+        ▼
+Docker-Container „eve-mcp“ (non-root, Read-only-Dateisystem)
+  ├─ /mcp       MCP-Server (Streamable HTTP), 15 Tools
+  ├─ /auth/*    Login über EVE SSO, Statusseite
+  ├─ /healthz   Healthcheck
+  └─ /data      Volume: SQLite mit ESI-Cache, statischen Spieldaten, verschlüsselten Refresh-Tokens
+        │
+        ├──▶ ESI          esi.evetech.net      (Charakter- und Live-Daten)
+        ├──▶ SDE          sde.evetech.net      (Items, Skills, Systeme; lokal gespiegelt)
+        └──▶ EVE SSO      login.eveonline.com  (Anmeldung, Token-Erneuerung)
+```
+
+- **Charakterdaten** kommen per ESI mit dem Access-Token des Charakters. Antworten werden gemäß
+  `Expires`/`ETag` von ESI zwischengespeichert.
+- **Statische Daten** (Items, Skills, Dogma-Attribute, Systeme, Regionen) lädt der Server beim
+  ersten Start aus der offiziellen SDE (ca. 28 MB) in SQLite und prüft alle 6 Stunden auf neue
+  Stände.
+- **Anmeldung:** einmal pro Charakter über `/auth/login` im Browser. Danach erneuert der Server die
+  Tokens selbstständig.
+
+---
+
+## Sicherheit in Kürze
+
+| Bereich | Maßnahme |
+|---|---|
+| Zugang zu `/mcp` | Bearer-Token (min. 32 Zeichen), konstantzeitiger Vergleich, sonst 401 |
+| Login-Seiten | `/auth/login` und `/auth/status` zusätzlich mit nginx Basic Auth |
+| Charaktere | Allowlist; fremde Charaktere werden abgelehnt und ihr Token sofort widerrufen |
+| Tokens | Refresh-Tokens Fernet-verschlüsselt in SQLite, Access-Tokens nur im Speicher, nie in URLs |
+| Logs | keine Tokens, Secrets oder Authorization-Header; IPs gekürzt (IPv4 /24, IPv6 /48) |
+| Container | UID 10001, Read-only-Root-FS, nur `/data` beschreibbar, `no-new-privileges`, alle Capabilities entfernt, Port nur auf `127.0.0.1` |
+| ESI | ausschließlich lesende Scopes |
+| Repo | öffentlich, ohne echte Werte; `.env` steht in `.gitignore`; Secret Scanning, Push Protection und Dependabot aktiv |
+| Updates | täglich automatisch, nur Commits mit grüner CI; wöchentlicher Neubau mit aktuellem Basis-Image; Rollback bei fehlgeschlagenem Healthcheck |
+
+Details und Bedrohungsmodell: [DOCS.md → Sicherheitsmodell](DOCS.md#3-sicherheitsmodell).
+
+---
+
+## Voraussetzungen
+
+- Debian 12 oder 13 mit öffentlicher IP und Root-Zugang (`sudo`)
+- **Docker Engine ab Version 25** mit Compose-Plugin, am besten aus dem offiziellen Docker-Repository
+  ([Anleitung](https://docs.docker.com/engine/install/debian/)); prüfen mit `docker compose version`
+- nginx, certbot mit nginx-Plugin, `git`, `curl`, `apache2-utils` (für `htpasswd`)
+- eine Subdomain, deren DNS-Eintrag (A, ggf. AAAA) auf den Server zeigt, z. B. `eve-mcp.deine-domain.de`
+- ein EVE-Online-Account und ein Claude-Plan, der Custom Connectors erlaubt
+
+```bash
+sudo apt install nginx certbot python3-certbot-nginx git curl apache2-utils
+```
+
+---
+
+## Einrichtung in 10 Schritten
+
+In den Befehlen steht `eve-mcp.example.com` als Platzhalter. Setze deine Subdomain einmal als
+Variable, dann kannst du die Befehle unverändert kopieren (gilt für dieselbe Shell-Sitzung):
+
+```bash
+DOMAIN=eve-mcp.example.com
+```
+
+### 1. EVE-Anwendung anlegen
+
+Auf [developers.eveonline.com](https://developers.eveonline.com/) unter *Applications* eine neue
+Anwendung erstellen:
+
+- **Connection Type:** Authentication & API Access
+- **Callback URL:** `https://eve-mcp.example.com/auth/callback` (mit deiner Domain)
+- **Permissions (Scopes):** genau diese 19, alle nur lesend:
+
+  ```text
+  publicData
+  esi-skills.read_skills.v1
+  esi-skills.read_skillqueue.v1
+  esi-location.read_location.v1
+  esi-location.read_ship_type.v1
+  esi-location.read_online.v1
+  esi-assets.read_assets.v1
+  esi-wallet.read_character_wallet.v1
+  esi-markets.read_character_orders.v1
+  esi-fittings.read_fittings.v1
+  esi-characters.read_standings.v1
+  esi-characters.read_loyalty.v1
+  esi-clones.read_clones.v1
+  esi-clones.read_implants.v1
+  esi-industry.read_character_jobs.v1
+  esi-industry.read_character_mining.v1
+  esi-contracts.read_character_contracts.v1
+  esi-killmails.read_killmails.v1
+  esi-universe.read_structures.v1
+  ```
+
+Client ID und Secret Key notieren (Schritt 3). Einige Scopes nutzen erst die Tools aus Phase 2;
+sie werden schon jetzt angefordert, damit später kein erneuter Login nötig ist.
+
+### 2. Repository nach `/opt/eve-mcp` klonen
+
+```bash
+sudo git clone https://github.com/fredofromvichel/eve-online_mcp.git /opt/eve-mcp
+cd /opt/eve-mcp
+```
+
+Als root klonen: Das Update-Skript läuft später ebenfalls als root.
+
+### 3. `.env` anlegen
+
+```bash
+sudo cp .env.example .env
+sudo chmod 600 .env
+```
+
+Zwei Secrets erzeugen:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+```bash
+python3 -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+```
+
+Dann `sudo nano .env` und ausfüllen:
+
+| Variable | Wert |
+|---|---|
+| `PUBLIC_BASE_URL` | `https://` + deine Subdomain, ohne Slash am Ende |
+| `MCP_API_TOKEN` | Ausgabe des ersten Befehls; auch im Passwortmanager speichern (Schritt 9) |
+| `EVE_CLIENT_ID`, `EVE_CLIENT_SECRET` | aus Schritt 1 |
+| `EVE_CALLBACK_URL` | auf deine Domain anpassen oder die Zeile löschen (Standard: `PUBLIC_BASE_URL` + `/auth/callback`) |
+| `ALLOWED_CHARACTER_IDS` | vorerst leer lassen, siehe Schritt 7 |
+| `TOKEN_ENCRYPTION_KEY` | Ausgabe des zweiten Befehls; geht er verloren, ist nur ein neuer Login nötig |
+| `ESI_USER_AGENT_CONTACT` | deine Kontakt-E-Mail (geht im User-Agent an CCP) |
+| `ESI_USER_AGENT_URL` | URL dieses Repositorys oder deiner Projektseite |
+
+`DATA_DIR`, `LOG_LEVEL`, `DEFAULT_HUB` und `HOST_PORT` können auf den Vorgaben bleiben.
+
+### 4. Container bauen und starten
+
+```bash
+sudo docker compose up -d --build
+```
+
+```bash
+sudo docker compose ps
+```
+
+```bash
+curl -s http://127.0.0.1:8000/healthz
+```
+
+`docker compose ps` sollte nach einigen Sekunden `healthy` zeigen, `/healthz` antwortet mit
+`{"status":"ok"}`. Beim ersten Start lädt der Server die statischen Spieldaten; den Fortschritt
+zeigt `sudo docker compose logs -f eve-mcp`. Fehlt eine Pflichtvariable, steht hier, welche.
+
+### 5. TLS-Zertifikat holen
+
+```bash
+sudo certbot certonly --nginx -d "$DOMAIN" --deploy-hook "systemctl reload nginx"
+```
+
+Das Zertifikat kommt vor der nginx-Site, weil die Site-Konfiguration auf die Zertifikatsdateien
+verweist. Der `--deploy-hook` sorgt dafür, dass nginx erneuerte Zertifikate übernimmt.
+
+### 6. nginx-Site und Basic Auth einrichten
+
+```bash
+sudo cp deploy/nginx/eve-mcp.conf.example /etc/nginx/sites-available/eve-mcp.conf
+```
+
+```bash
+sudo sed -i "s/eve-mcp\.example\.com/$DOMAIN/g" /etc/nginx/sites-available/eve-mcp.conf
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/eve-mcp.conf /etc/nginx/sites-enabled/eve-mcp.conf
+```
+
+```bash
+sudo htpasswd -c /etc/nginx/eve-mcp.htpasswd admin
+```
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Benutzername (`admin`) frei wählbar. Die Site leitet nur `/mcp`, `/auth/*` und `/healthz` weiter,
+alles andere beantwortet nginx mit 404. Optional lässt sich `/mcp` auf die IP-Bereiche von Claude
+beschränken (auskommentierter Block in der Konfiguration); dann funktionieren aber z. B. Tests mit
+`curl` von zu Hause nicht mehr. Wer `HOST_PORT` ändert, muss `proxy_pass` anpassen.
+
+### 7. Charakter anmelden und freigeben
+
+1. `https://eve-mcp.example.com/auth/login` im Browser öffnen, mit dem Basic-Auth-Benutzer anmelden,
+   dann bei EVE einloggen und den Charakter wählen.
+2. Beim ersten Mal ist die Allowlist leer: Die Seite „Charakter nicht freigegeben“ zeigt die
+   Character-ID an (der Token wurde dabei sofort widerrufen).
+3. Die ID in die `.env` eintragen, z. B. `ALLOWED_CHARACTER_IDS=2100000001`. Mehrere Charaktere
+   kommagetrennt; der erste ist der Standard für alle Tools.
+4. Container mit der neuen `.env` neu erstellen (`restart` reicht nicht, weil es die `.env` nicht
+   neu liest):
+
+   ```bash
+   sudo docker compose up -d
+   ```
+
+5. `/auth/login` erneut aufrufen; jetzt erscheint „Anmeldung erfolgreich“ mit dem Hinweis, dass alle
+   Scopes erteilt wurden.
+
+Jeden weiteren Charakter genauso freigeben und anmelden.
+
+### 8. Status prüfen
+
+`https://eve-mcp.example.com/auth/status` öffnen. Jeder freigegebene Charakter sollte mit Status
+**ok** und ohne fehlende Scopes erscheinen; unten steht der Stand der statischen Spieldaten (SDE).
+
+### 9. In Claude als Connector einbinden
+
+In Claude unter *Einstellungen → Connectors* einen **Custom Connector** hinzufügen:
+
+- **URL:** `https://eve-mcp.example.com/mcp`
+- **Anmeldung:** Art „API key“, Wert = `MCP_API_TOKEN`, gesendet als `Authorization: Bearer`
+
+Danach den Connector im Chat aktivieren und z. B. fragen: „Wo ist mein Charakter gerade?“ Ein auf
+claude.ai hinzugefügter Connector steht auch in der Desktop- und der Mobil-App zur Verfügung.
+
+### 10. Automatische Updates einschalten
+
+```bash
+sudo cp deploy/systemd/eve-mcp-*.service deploy/systemd/eve-mcp-*.timer /etc/systemd/system/
+```
+
+```bash
+sudo systemctl daemon-reload
+```
+
+```bash
+sudo systemctl enable --now eve-mcp-update.timer eve-mcp-rebuild.timer
+```
+
+```bash
+systemctl list-timers 'eve-mcp-*'
+```
+
+- `eve-mcp-update.timer` – täglich 04:30 (± 10 min): neuen Stand von `main` übernehmen, wenn die
+  GitHub-CI für genau diesen Commit grün ist.
+- `eve-mcp-rebuild.timer` – sonntags 05:15: Neubau ohne Cache mit aktuellem Basis-Image
+  (Sicherheitsupdates von Debian und Python).
+
+Die Units erwarten das Repository unter `/opt/eve-mcp`.
+
+**Alternative mit Cron** statt systemd-Timern, als Datei `/etc/cron.d/eve-mcp`:
+
+```cron
+30 4 * * * root /opt/eve-mcp/deploy/update.sh >> /var/log/eve-mcp-update.log 2>&1
+15 5 * * 0 root /opt/eve-mcp/deploy/update.sh --rebuild >> /var/log/eve-mcp-update.log 2>&1
+```
+
+---
+
+## Updates und Rollback
+
+**Automatisch** ([deploy/update.sh](deploy/update.sh)):
+
+1. `git fetch`; gibt es einen neueren Commit auf `main` **und** ist dessen CI-Lauf erfolgreich,
+   wird er übernommen. Bei roter oder noch laufender CI bleibt alles, wie es ist.
+2. Das laufende Image wird als `eve-mcp:previous` gesichert, das neue gebaut und gestartet.
+3. Wird der Container innerhalb von 120 s nicht `healthy`, stellt das Skript den vorherigen Commit
+   und das vorherige Image wieder her. Schlägt schon der Build fehl, bleibt der alte Container
+   unverändert.
+
+Dependabot hält Abhängigkeiten, Basis-Image und GitHub Actions aktuell; Patch- und Minor-Updates
+werden nach grüner CI automatisch gemergt (frühestens 7 Tage nach Veröffentlichung), Major-Updates
+bleiben als Pull Request zur Prüfung liegen.
+
+**Manuell anstoßen und Protokoll ansehen:**
+
+```bash
+sudo systemctl start eve-mcp-update.service
+```
+
+```bash
+journalctl -u eve-mcp-update.service -n 50
+```
+
+Neubau sofort: `sudo systemctl start eve-mcp-rebuild.service`.
+
+**Manueller Rollback** auf einen bestimmten Stand:
+
+```bash
+sudo systemctl disable --now eve-mcp-update.timer eve-mcp-rebuild.timer
+```
+
+```bash
+cd /opt/eve-mcp && sudo git reset --hard <commit> && sudo docker compose up -d --build
+```
+
+Die Timer erst wieder aktivieren (`enable --now`), wenn `main` repariert ist – sonst übernimmt das
+nächste Update wieder den neuesten grünen Stand.
+
+---
+
+## Fehlerbehebung
+
+| Symptom | Ursache und Lösung |
+|---|---|
+| Claude meldet 401 / Connector verbindet nicht | Token im Connector ≠ `MCP_API_TOKEN` oder nicht als `Authorization: Bearer` gesendet. Test siehe unten. Nach Änderung der `.env`: `sudo docker compose up -d`. |
+| Tool meldet „Charakter … ist nicht angemeldet“ oder „Login für … ist ungültig“ | Refresh-Token ungültig (z. B. nach Passwortwechsel oder neuem `TOKEN_ENCRYPTION_KEY`). `/auth/status` zeigt das; `/auth/login` erneut aufrufen. |
+| `/auth/status` zeigt fehlende Scopes | Scopes in der EVE-Anwendung (Schritt 1) ergänzen, dann `/auth/login` erneut. |
+| „Charakter … ist nicht freigegeben“ | ID fehlt in `ALLOWED_CHARACTER_IDS`; eintragen und `sudo docker compose up -d`. |
+| „Statische Daten werden noch geladen …“ | Erster Start: Die SDE wird noch importiert. Nach etwa einer Minute erneut fragen; Fortschritt in `sudo docker compose logs eve-mcp`. |
+| Antworten mit `stale: true`, „ESI ist nicht erreichbar“ oder „Fehler 502/503/504“ | ESI-Downtime (täglich ca. 11:00 UTC, einige Minuten). Es werden zwischengespeicherte Daten geliefert, sonst eine klare Meldung. Später erneut versuchen. |
+| „Unbekannte Struktur (…)“ | Spielerstruktur, auf die der Charakter keinen Docking-Zugriff (mehr) hat; ESI liefert dann keinen Namen. |
+| Container startet immer wieder neu | Konfigurationsfehler; `sudo docker compose logs eve-mcp` nennt die Variable (z. B. Token zu kurz, ungültiger Fernet-Schlüssel). |
+| Update wird nicht übernommen | `journalctl -u eve-mcp-update.service` lesen; meist ist die CI noch nicht grün oder GitHub war nicht erreichbar. |
+
+**Bearer-Token testen**, ohne dass er in der Shell-History landet:
+
+```bash
+read -rs TOKEN
+```
+
+```bash
+curl -s "https://$DOMAIN/mcp" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
+```
+
+Eine JSON-Antwort mit `"result"` bedeutet: Token und nginx passen. Ohne Token muss
+`curl -s -o /dev/null -w '%{http_code}\n' -X POST "https://$DOMAIN/mcp"` die Zahl `401` ausgeben.
+
+---
+
+## Grenzen
+
+- **Keine laufenden Agent-Missionen:** ESI stellt Missionsdaten nicht bereit; der Server kann sie
+  daher nicht liefern.
+- **Nur lesend:** Wegpunkte setzen, Fits speichern oder Mails senden ist bewusst nicht möglich.
+- **Ein Nutzer:** gedacht für dich und deine eigenen Charaktere, nicht als öffentlicher Dienst.
+- **Phase 2** (geplant): Fitting-Ressourcen, Skillpläne, Industrie, Mining, Verträge, Klone,
+  Killmails und ein generischer ESI-Zugriff. Die Scopes dafür werden bereits angefordert.
+
+---
+
+## Entwicklung
+
+Benötigt [uv](https://docs.astral.sh/uv/); Python 3.13 installiert uv bei Bedarf selbst.
+
+```bash
+uv sync
+```
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+```
+
+ESI, SSO und SDE sind in den Tests gemockt. Zusätzliche Tests gegen die echten öffentlichen
+ESI-Endpunkte (ohne Login, benötigen Internet):
+
+```bash
+uv run pytest -m live
+```
+
+Lokal starten: `.env` aus `.env.example` mit Testwerten füllen, `DATA_DIR` auf ein lokales
+Verzeichnis setzen, dann `uv run eve-mcp` (lauscht auf Port 8000).
+
+```text
+src/eve_mcp/        Servercode (app, web, esi, sde, sso, tokens, tools/ …)
+tests/              Tests mit Fixtures (u. a. SDE-Auszug, EFT-Beispiel)
+deploy/             nginx-Beispiel, update.sh, systemd-Units
+docs/               SPEC, DESIGN, Implementierungsplan
+```
+
+Jede Änderung an `main` durchläuft die GitHub-CI (Lint, Typen, Tests, Docker-Build mit Smoke-Test).
+
+---
+
+## Lizenz
+
+Noch nicht festgelegt. Ohne Lizenzdatei gelten die gesetzlichen Standardrechte.
+
+EVE Online und das EVE-Logo sind eingetragene Marken von CCP hf. Dieses Projekt steht in keiner
+Verbindung zu CCP hf.
