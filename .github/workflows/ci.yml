@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  check:
+    name: Lint, Typen, Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: uv installieren
+        run: python3 -m pip install --user --disable-pip-version-check "uv==${UV_VERSION}"
+      - name: Abhängigkeiten
+        run: uv sync --frozen
+      - name: ruff check
+        run: uv run ruff check .
+      - name: ruff format
+        run: uv run ruff format --check .
+      - name: mypy
+        run: uv run mypy
+      - name: pytest
+        run: uv run pytest
+
+  docker:
+    name: Docker-Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Image bauen
+        run: docker build -t eve-mcp:ci .
+      - name: Image prüfen (Non-root, Start, Healthcheck)
+        run: |
+          test "$(docker run --rm --entrypoint id eve-mcp:ci -u)" = "10001"
+          docker run -d --name eve-mcp-ci --read-only --tmpfs /tmp -p 127.0.0.1:8000:8000 \
+            -e MCP_API_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+            -e EVE_CLIENT_ID=ci -e EVE_CLIENT_SECRET=ci \
+            -e PUBLIC_BASE_URL=https://eve-mcp.example.com \
+            -e ALLOWED_CHARACTER_IDS=2100000001 \
+            -e TOKEN_ENCRYPTION_KEY="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" \
+            -e ESI_USER_AGENT_CONTACT=ci@example.com -e ESI_USER_AGENT_URL=https://example.com \
+            --tmpfs /data:uid=10001,gid=10001 \
+            eve-mcp:ci
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/healthz && break
+            sleep 1
+          done
+          test "$(curl -fsS http://127.0.0.1:8000/healthz)" = '{"status":"ok"}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/mcp)" = "401"
+          docker rm -f eve-mcp-ci
+
+  automerge:
+    name: Dependabot automatisch mergen (Patch/Minor)
+    needs: [check, docker]
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Update-Typ ermitteln
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Mergen und CI auf main anstoßen
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr merge --squash --delete-branch "$PR_URL"
+          # Merges mit GITHUB_TOKEN lösen keinen push-Lauf aus; der Server braucht einen grünen Lauf auf main
+          gh workflow run ci.yml --ref main

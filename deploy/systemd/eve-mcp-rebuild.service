@@ -1,0 +1,10 @@
+[Unit]
+Description=eve-mcp: Neubau mit aktuellem Basis-Image (Sicherheitsupdates)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/eve-mcp
+ExecStart=/opt/eve-mcp/deploy/update.sh --rebuild

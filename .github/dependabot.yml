@@ -1,0 +1,31 @@
+# Wöchentliche Abhängigkeits-Updates. Patch/Minor werden nach grüner CI automatisch gemergt
+# (siehe .github/workflows/ci.yml, Job automerge), Major-Updates bleiben zur manuellen Prüfung offen.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    ignore:
+      # Python-Versionssprünge (3.13 → 3.14) bewusst manuell; Patches kommen über den wöchentlichen Neubau
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5

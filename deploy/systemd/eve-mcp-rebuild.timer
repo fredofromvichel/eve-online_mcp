@@ -1,0 +1,9 @@
+[Unit]
+Description=eve-mcp: wöchentlicher Neubau ohne Cache
+
+[Timer]
+OnCalendar=Sun *-*-* 05:15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

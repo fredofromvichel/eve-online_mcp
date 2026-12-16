@@ -1,0 +1,10 @@
+[Unit]
+Description=eve-mcp: neuen Stand übernehmen, wenn die CI grün ist
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/eve-mcp
+ExecStart=/opt/eve-mcp/deploy/update.sh

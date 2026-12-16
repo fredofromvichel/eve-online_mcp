@@ -1,0 +1,7 @@
+# Nur pyproject.toml, uv.lock, README.md und src/ werden für das Image gebraucht
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+src/**/__pycache__
