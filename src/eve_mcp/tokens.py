@@ -13,7 +13,8 @@ from typing import Literal, Protocol
 
 from eve_mcp.crypto import TokenCipher, TokenDecryptError
 from eve_mcp.db import Database
-from eve_mcp.sso import SCOPES, InvalidGrant, TokenSet
+from eve_mcp.esi import TokenUnavailable
+from eve_mcp.sso import SCOPES, InvalidGrant, SsoError, TokenSet
 
 log = logging.getLogger(__name__)
 
@@ -150,6 +151,12 @@ class TokenStore:
             self.mark_invalid(character_id, "Refresh-Token ungültig (z. B. Passwortwechsel)")
             log.warning("Refresh-Token für Charakter %s ungültig", character_id)
             raise CharacterAuthError(f"Der Login von {row['name']} ist abgelaufen – {LOGIN_HINT}.") from exc
+        except SsoError as exc:
+            log.warning("Token-Erneuerung für Charakter %s fehlgeschlagen: %s", character_id, exc)
+            raise TokenUnavailable(
+                f"EVE-SSO ist gerade gestört, der Login konnte nicht erneuert werden ({exc}). "
+                "Bitte in einigen Minuten erneut versuchen."
+            ) from exc
         if tokens.character_id != character_id:
             raise CharacterAuthError("SSO lieferte einen Token für einen anderen Charakter")
         self.save(tokens)  # speichert auch einen rotierten Refresh-Token

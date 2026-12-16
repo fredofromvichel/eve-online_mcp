@@ -11,7 +11,7 @@ import respx
 
 from eve_mcp.config import Settings
 from eve_mcp.db import Database
-from eve_mcp.esi import EsiClient, EsiError, EsiForbidden, EsiNotFound
+from eve_mcp.esi import EsiClient, EsiError, EsiForbidden, EsiNotFound, TokenUnavailable
 from eve_mcp.httpcache import HttpCache, ensure_schema
 
 ESI = "https://esi.evetech.net"
@@ -37,7 +37,12 @@ class FakeSleep:
 
 
 class FakeTokens:
+    def __init__(self) -> None:
+        self.unavailable = False
+
     async def access_token(self, character_id: int) -> str:
+        if self.unavailable:
+            raise TokenUnavailable("EVE-SSO ist nicht erreichbar")
         return "access-1"
 
 
@@ -183,6 +188,29 @@ async def test_stale_cache_served_on_5xx(esi: EsiClient, clock: FakeClock) -> No
     result = await esi.get("/markets/prices")
     assert result.stale is True
     assert result.data == ["alt"]
+
+
+@respx.mock
+async def test_stale_cache_served_when_sso_unavailable(
+    settings: Settings, tmp_path: Path, clock: FakeClock, sleep: FakeSleep
+) -> None:
+    db = Database(tmp_path / "esi-sso.sqlite3")
+    ensure_schema(db)
+    tokens = FakeTokens()
+    respx.get(f"{ESI}/characters/1/skills").mock(
+        return_value=httpx.Response(200, json={"total_sp": 5}, headers={"Expires": expires_in(clock, 60)})
+    )
+    async with httpx.AsyncClient() as http:
+        esi = EsiClient(settings, HttpCache(db), http, tokens, clock=clock, sleep=sleep)
+        await esi.get("/characters/1/skills", character_id=1)
+        clock.now += 120
+        tokens.unavailable = True
+        result = await esi.get("/characters/1/skills", character_id=1)
+        assert result.stale is True
+        assert result.data == {"total_sp": 5}
+        with pytest.raises(EsiError, match="EVE-SSO") as excinfo:
+            await esi.get("/characters/1/wallet", character_id=1)
+        assert excinfo.value.transient is True
 
 
 @respx.mock

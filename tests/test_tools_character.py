@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 
@@ -12,8 +13,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from eve_mcp.config import Settings
 from eve_mcp.hubs import HUBS
 from eve_mcp.services import Services
+from eve_mcp.sso import SCOPES, TokenSet
 from tests.conftest import TEST_CHAR_NAME
 from tests.toolkit import (
+    ACCESS_TOKEN,
     ALLIANCE_ID,
     ALLIANCE_NAME,
     CID,
@@ -211,6 +214,26 @@ async def test_invalid_login_rejected(server: MCPServer, svc: Services) -> None:
 async def test_esi_forbidden_becomes_tool_error(server: MCPServer, router: respx.MockRouter) -> None:
     router.get(f"{ESI}/characters/{CID}/skills").mock(return_value=httpx.Response(403, json={"error": "x"}))
     with pytest.raises(ToolError, match="Kein Zugriff"):
+        await server.call_tool("get_skills", {})
+
+
+async def test_empty_allowlist_reports_setup_hint(settings: Settings) -> None:
+    services = make_services(settings.model_copy(update={"allowed_character_ids": []}))
+    try:
+        with pytest.raises(ToolError, match="ALLOWED_CHARACTER_IDS"):
+            await make_server(services).call_tool("get_skills", {})
+    finally:
+        await services.http.aclose()
+        services.db.close()
+
+
+async def test_sso_outage_without_cache_is_readable(
+    server: MCPServer, svc: Services, router: respx.MockRouter
+) -> None:
+    # Access-Token abgelaufen → Erneuerung nötig, SSO antwortet aber nicht
+    svc.tokens.save(TokenSet(ACCESS_TOKEN, "refresh-test", time.time() - 10, CID, TEST_CHAR_NAME, SCOPES))
+    router.post("https://login.eveonline.com/v2/oauth/token").mock(return_value=httpx.Response(503))
+    with pytest.raises(ToolError, match="EVE-SSO"):
         await server.call_tool("get_skills", {})
 
 

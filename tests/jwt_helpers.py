@@ -28,6 +28,7 @@ def make_jwks_and_signer() -> tuple[dict[str, Any], Callable[..., str]]:
         aud: list[str] | None = None,
         iss: str = ISSUER,
         exp_in: int = 1200,
+        iat_in: int = 0,
         kid: str = "test",
     ) -> str:
         now = int(time.time())
@@ -44,7 +45,7 @@ def make_jwks_and_signer() -> tuple[dict[str, Any], Callable[..., str]]:
             "name": name,
             "owner": "test-owner-hash",
             "exp": now + exp_in,
-            "iat": now,
+            "iat": now + iat_in,
             "iss": iss,
         }
         return jwt.encode(claims, key, algorithm="RS256", headers={"kid": kid})

@@ -29,8 +29,14 @@ Clock = Callable[[], float]
 Sleep = Callable[[float], Awaitable[None]]
 
 
+class TokenUnavailable(Exception):
+    """Access-Token gerade nicht erneuerbar (z. B. EVE-SSO gestört); vorübergehend."""
+
+
 class TokenProvider(Protocol):
-    async def access_token(self, character_id: int) -> str: ...
+    async def access_token(self, character_id: int) -> str:
+        """Liefert ein gültiges Access-Token; wirft `TokenUnavailable` bei vorübergehenden Störungen."""
+        ...
 
 
 class EsiError(Exception):
@@ -215,7 +221,11 @@ class EsiClient:
         if character_id is not None:
             if self._tokens is None:
                 raise EsiError(None, "Kein Token-Speicher verfügbar")
-            headers["Authorization"] = f"Bearer {await self._tokens.access_token(character_id)}"
+            try:
+                token = await self._tokens.access_token(character_id)
+            except TokenUnavailable as exc:
+                raise EsiError(None, str(exc), transient=True) from exc
+            headers["Authorization"] = f"Bearer {token}"
         return headers
 
     async def _respect_pause(self) -> None:

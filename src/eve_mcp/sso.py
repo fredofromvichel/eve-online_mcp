@@ -39,6 +39,7 @@ SCOPES: tuple[str, ...] = (
 
 VALID_ISSUERS = frozenset({"login.eveonline.com", "https://login.eveonline.com"})
 EVE_AUDIENCE = "EVE Online"
+JWT_LEEWAY_SECONDS = 60  # Uhrabweichung zwischen Server und CCP
 _SUB_PREFIX = "CHARACTER:EVE:"
 
 
@@ -134,6 +135,7 @@ class SsoClient:
                 algorithms=[key.algorithm_name],
                 audience=self._settings.eve_client_id,
                 options={"require": ["exp", "iss", "sub", "aud"], "verify_iss": False},
+                leeway=JWT_LEEWAY_SECONDS,
             )
         except jwt.PyJWTError as exc:
             raise SsoError(f"Access-Token ungültig: {exc}") from exc

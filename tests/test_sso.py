@@ -104,7 +104,7 @@ async def test_single_scope_string_claim(
         ({"aud": ["anderer-client", "EVE Online"]}, "audience"),
         ({"aud": [CLIENT_ID]}, "EVE Online fehlt"),
         ({"iss": "https://evil.example.com"}, "issuer"),
-        ({"exp_in": -10}, "abgelaufen"),
+        ({"exp_in": -120}, "abgelaufen (jenseits der Toleranz)"),
     ],
 )
 @respx.mock
@@ -124,6 +124,17 @@ async def test_verify_accepts_issuer_without_scheme(
     jwks, sign = keys
     respx.get(f"{SSO}/oauth/jwks").mock(return_value=httpx.Response(200, json=jwks))
     claims = await sso.verify(sign(TEST_CHAR_ID, TEST_CHAR_NAME, iss="login.eveonline.com"))
+    assert claims["name"] == TEST_CHAR_NAME
+
+
+@respx.mock
+async def test_verify_tolerates_small_clock_skew(
+    sso: SsoClient, keys: tuple[dict[str, Any], Callable[..., str]]
+) -> None:
+    """Geht die Serveruhr gegenüber CCP etwas nach, liegt `iat` in der Zukunft – das muss gehen."""
+    jwks, sign = keys
+    respx.get(f"{SSO}/oauth/jwks").mock(return_value=httpx.Response(200, json=jwks))
+    claims = await sso.verify(sign(TEST_CHAR_ID, TEST_CHAR_NAME, iat_in=30))
     assert claims["name"] == TEST_CHAR_NAME
 
 

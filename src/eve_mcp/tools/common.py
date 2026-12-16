@@ -61,6 +61,11 @@ def envelope(data: dict[str, Any], *results: EsiResult, hints: list[str] | None 
 
 async def resolve_character(services: Services, character: str | None) -> StoredCharacter:
     allowed = services.settings.allowed_character_ids
+    if not allowed:
+        raise ToolError(
+            "Kein Charakter freigegeben: ALLOWED_CHARACTER_IDS in der .env ist leer "
+            "(Einrichtung siehe README, Schritt 7)."
+        )
     text = (character or "").strip()
     if not text:
         character_id = allowed[0]
@@ -110,6 +115,11 @@ def tool_guard[**P, R](fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R
             raise ToolError(f"Nicht gefunden (ESI 404: {exc.message}).") from exc
         except EsiError as exc:
             raise ToolError(f"ESI-Fehler: {exc.message}") from exc
+        except Exception as exc:
+            log.exception("Unerwarteter Fehler im Tool %s", fn.__name__)
+            raise ToolError(
+                "Interner Fehler im Tool (Details im Server-Log). Bitte später erneut versuchen."
+            ) from exc
 
     return wrapper
 

@@ -8,7 +8,8 @@ from cryptography.fernet import Fernet
 
 from eve_mcp.crypto import TokenCipher
 from eve_mcp.db import Database
-from eve_mcp.sso import SCOPES, InvalidGrant, TokenSet
+from eve_mcp.esi import TokenUnavailable
+from eve_mcp.sso import SCOPES, InvalidGrant, SsoError, TokenSet
 from eve_mcp.tokens import CharacterAuthError, TokenStore, ensure_schema
 from tests.conftest import TEST_CHAR_ID, TEST_CHAR_NAME
 
@@ -165,3 +166,14 @@ async def test_concurrent_access_refreshes_once(store: TokenStore, clock: Clock,
 def test_list_characters(store: TokenStore, clock: Clock) -> None:
     store.save(make_tokens(clock))
     assert [c.character_id for c in store.list_characters()] == [TEST_CHAR_ID]
+
+
+async def test_sso_outage_is_temporary_not_invalid(store: TokenStore, clock: Clock, sso: FakeSso) -> None:
+    store.save(make_tokens(clock))
+    clock.now += 1200
+    sso.fail_with = SsoError("EVE-SSO ist nicht erreichbar")
+    with pytest.raises(TokenUnavailable, match="EVE-SSO"):
+        await store.access_token(TEST_CHAR_ID)
+    stored = store.get(TEST_CHAR_ID)
+    assert stored is not None
+    assert stored.status == "ok"
