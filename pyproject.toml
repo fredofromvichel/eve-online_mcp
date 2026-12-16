@@ -57,3 +57,5 @@ python_version = "3.12"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = ["live: echte Aufrufe an öffentliche ESI-Endpunkte (manuell: uv run pytest -m live, nicht in CI)"]
+addopts = "-m 'not live'"

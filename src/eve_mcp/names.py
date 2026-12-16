@@ -34,28 +34,32 @@ class NameResolver:
 
     async def entity_names(self, ids: Iterable[int]) -> dict[int, str]:
         """Namen über ESI `/universe/names` (24 h gecacht); unbekannte IDs als `#<id>`."""
+        return {i: name for i, (name, _) in (await self.entity_details(ids)).items()}
+
+    async def entity_details(self, ids: Iterable[int]) -> dict[int, tuple[str, str | None]]:
+        """Wie entity_names, zusätzlich mit ESI-Kategorie (None = unbekannte ID)."""
         unique = sorted({int(i) for i in ids if i})
-        result: dict[int, str] = {}
+        result: dict[int, tuple[str, str | None]] = {}
         for start in range(0, len(unique), NAMES_BATCH):
             await self._resolve(unique[start : start + NAMES_BATCH], result)
         return result
 
-    async def _resolve(self, ids: Sequence[int], result: dict[int, str]) -> None:
+    async def _resolve(self, ids: Sequence[int], result: dict[int, tuple[str, str | None]]) -> None:
         try:
             response = await self._esi.post("/universe/names", list(ids))
         except EsiNotFound:
             # Mindestens eine ID ist unbekannt: Menge teilen, bis die ungültigen IDs isoliert sind
             if len(ids) == 1:
-                result[ids[0]] = f"#{ids[0]}"
+                result[ids[0]] = (f"#{ids[0]}", None)
                 return
             middle = len(ids) // 2
             await self._resolve(ids[:middle], result)
             await self._resolve(ids[middle:], result)
             return
         for entry in response.data or []:
-            result[int(entry["id"])] = str(entry["name"])
+            result[int(entry["id"])] = (str(entry["name"]), entry.get("category"))
         for missing in set(ids) - result.keys():
-            result[missing] = f"#{missing}"
+            result[missing] = (f"#{missing}", None)
 
     async def locations(self, ids: Iterable[int], *, character_id: int | None) -> dict[int, LocationInfo]:
         unique = sorted({int(i) for i in ids if i})

@@ -51,8 +51,8 @@ def make_server(services: Services) -> MCPServer:
     return server
 
 
-async def call(server: MCPServer, name: str, **args: Any) -> dict[str, Any]:
-    result = await server.call_tool(name, args)
+async def call(server: MCPServer, tool: str, /, **args: Any) -> dict[str, Any]:
+    result = await server.call_tool(tool, args)
     assert not getattr(result, "is_error", False), result
     data = getattr(result, "structured_content", None)
     assert isinstance(data, dict), result

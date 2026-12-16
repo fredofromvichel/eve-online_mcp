@@ -14,7 +14,9 @@ def register_tools(server: MCPServer, services: Services) -> None:
     from eve_mcp.tools.character import register_character_tools
     from eve_mcp.tools.character_more import register_character_more_tools
     from eve_mcp.tools.fit import register_fit_tools
+    from eve_mcp.tools.universe import register_universe_tools
 
     register_character_tools(server, services)
     register_character_more_tools(server, services)
     register_fit_tools(server, services)
+    register_universe_tools(server, services)
