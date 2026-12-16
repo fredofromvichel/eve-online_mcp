@@ -55,6 +55,37 @@ async def test_sync_imports_tables_and_records_versions(
     assert sde.release() == "fixture"
 
 
+class StopLoop(Exception):
+    pass
+
+
+async def test_failed_first_sync_is_retried_soon(
+    sde_settings: Settings, db: Database, http: httpx.AsyncClient
+) -> None:
+    """Scheitert der erste Import (z. B. Netz beim Start noch nicht da), nicht 6 h warten."""
+    delays: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        delays.append(seconds)
+        if len(delays) == 3:
+            raise StopLoop
+
+    with respx.mock(assert_all_called=False) as router:
+        routes = mock_sde_routes(router)
+        routes["latest"].side_effect = [
+            httpx.Response(503),
+            httpx.Response(503),
+            *[httpx.Response(200, json=manifest())] * 5,
+        ]
+        with pytest.raises(StopLoop):
+            await SdeSync(sde_settings, db, http, sleep=fake_sleep).run_forever()
+    assert delays[0] <= 120
+    assert delays[1] <= 300
+    assert delays[1] > delays[0]
+    assert delays[2] == sde_settings.sde_refresh_hours * 3600
+    assert Sde(db).is_ready()
+
+
 async def test_second_sync_skips_unchanged_tables(
     sde_settings: Settings, db: Database, http: httpx.AsyncClient
 ) -> None:

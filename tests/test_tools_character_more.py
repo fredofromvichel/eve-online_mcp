@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -10,6 +11,7 @@ import respx
 from mcp.server.mcpserver import MCPServer
 
 from eve_mcp.eft import parse_eft
+from eve_mcp.services import Services
 from eve_mcp.tools import character_more
 from tests.toolkit import (
     CID,
@@ -144,6 +146,25 @@ async def test_assets_partial_flag(
     result = await call(server, "get_assets")
     assert result["partial"] is True
     assert any("unvollständig" in hint for hint in result["hinweise"])
+
+
+async def test_assets_slow_name_resolution_gives_partial_answer(
+    server: MCPServer, svc: Services, router: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Viele Strukturen/Namen: lieber Teilantwort mit IDs als Zeitlimit-Fehler."""
+    mock_assets(router)
+    monkeypatch.setattr(character_more, "ASSET_ENRICH_SECONDS", 0.05)
+
+    async def slow_locations(*args: Any, **kwargs: Any) -> dict[int, Any]:
+        await asyncio.sleep(5)
+        return {}
+
+    monkeypatch.setattr(svc.names, "locations", slow_locations)
+    result = await call(server, "get_assets")
+    assert result["partial"] is True
+    assert any("Zeitlimit" in hint for hint in result["hinweise"])
+    assert result["total_items"] > 0
+    assert all(group["location"].startswith("#") for group in result["locations"])
 
 
 async def test_wallet_days_filter_and_sums(server: MCPServer, router: respx.MockRouter) -> None:

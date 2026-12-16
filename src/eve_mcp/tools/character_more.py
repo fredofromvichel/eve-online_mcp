@@ -31,6 +31,13 @@ from eve_mcp.tools.common import (
 log = logging.getLogger(__name__)
 
 PAGED_BUDGET_SECONDS = 8.0
+# get_assets: Seitenabruf und Namensauflösung teilen sich das Tool-Budget von 9 s
+ASSET_PAGED_BUDGET_SECONDS = 5.0
+ASSET_ENRICH_SECONDS = 3.0
+HINT_ASSET_NAMES = (
+    "Zeitlimit: Standort- und Containernamen konnten nicht vollständig aufgelöst werden, "
+    "fehlende Standorte sind als ID (#…) angegeben. Erneute Abfrage nutzt den Cache."
+)
 ASSET_NAMES_BATCH = 1000
 SLOT_SECTIONS = ("LoSlot", "MedSlot", "HiSlot", "RigSlot", "SubSystemSlot")
 BAY_SECTIONS = ("DroneBay", "FighterBay")
@@ -79,7 +86,9 @@ async def get_assets(
     char = await resolve_character(services, character)
     cid = char.character_id
     result = await services.esi.get_paged(
-        f"/characters/{cid}/assets", character_id=cid, budget_seconds=PAGED_BUDGET_SECONDS
+        f"/characters/{cid}/assets",
+        character_id=cid,
+        budget_seconds=min(PAGED_BUDGET_SECONDS, ASSET_PAGED_BUDGET_SECONDS),
     )
     assets: list[dict[str, Any]] = result.data or []
     by_id = {int(a["item_id"]): a for a in assets}
@@ -93,11 +102,23 @@ async def get_assets(
         return location_id
 
     hints: list[str] = []
+    partial = False
     parents = sorted({int(a["location_id"]) for a in assets if int(a["location_id"]) in by_id})
-    custom = await _asset_names(services, cid, [i for i in parents if by_id[i].get("is_singleton")], hints)
     types = services.sde.get_types(int(a["type_id"]) for a in assets)
     tops = {int(a["item_id"]): top_location(a) for a in assets}
-    locations = await services.names.locations(set(tops.values()), character_id=cid)
+    top_ids = set(tops.values())
+    custom: dict[int, str] = {}
+    locations: dict[int, LocationInfo] = {}
+    try:
+        async with asyncio.timeout(ASSET_ENRICH_SECONDS):
+            singletons = [i for i in parents if by_id[i].get("is_singleton")]
+            custom = await _asset_names(services, cid, singletons, hints)
+            locations = await services.names.locations(top_ids, character_id=cid)
+    except TimeoutError:
+        partial = True
+        hints.append(HINT_ASSET_NAMES)
+    for missing in top_ids - locations.keys():
+        locations[missing] = LocationInfo(missing, f"#{missing}", "other", None)
     systems = services.sde.get_systems(loc.system_id for loc in locations.values() if loc.system_id)
 
     def type_name(type_id: int) -> str:
@@ -147,18 +168,17 @@ async def get_assets(
             }
         )
         remaining -= len(items)
-    return envelope(
-        {
-            "character": char.name,
-            "locations": output,
-            "total_locations": len(groups),
-            "total_items": total_items,
-            "total_quantity": sum(r["quantity"] for rows in groups.values() for r in rows.values()),
-            "truncated": total_items > limit,
-        },
-        result,
-        hints=hints,
-    )
+    data: dict[str, Any] = {
+        "character": char.name,
+        "locations": output,
+        "total_locations": len(groups),
+        "total_items": total_items,
+        "total_quantity": sum(r["quantity"] for rows in groups.values() for r in rows.values()),
+        "truncated": total_items > limit,
+    }
+    if partial:
+        data["partial"] = True
+    return envelope(data, result, hints=hints)
 
 
 # ---------------------------------------------------------------------- Wallet

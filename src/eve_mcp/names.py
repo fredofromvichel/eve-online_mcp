@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+import time
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from eve_mcp.esi import EsiClient, EsiForbidden, EsiNotFound
+from eve_mcp.esi import EsiClient, EsiError, EsiForbidden, EsiNotFound
 from eve_mcp.sde import Sde
 
 log = logging.getLogger(__name__)
@@ -17,6 +18,8 @@ SYSTEM_RANGE = range(30_000_000, 33_000_000)
 STRUCTURE_MIN = 1_000_000_000_000
 NAMES_BATCH = 1000
 SPECIAL_LOCATIONS = {2004: "Asset Safety"}
+# Strukturen ohne Zugriff (ESI 403/404) so lange nicht erneut abfragen (schont das ESI-Fehlerlimit)
+STRUCTURE_MISS_SECONDS = 3600.0
 
 
 @dataclass(frozen=True)
@@ -28,9 +31,11 @@ class LocationInfo:
 
 
 class NameResolver:
-    def __init__(self, esi: EsiClient, sde: Sde) -> None:
+    def __init__(self, esi: EsiClient, sde: Sde, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._esi = esi
         self._sde = sde
+        self._clock = clock
+        self._structure_misses: dict[tuple[int, int], float] = {}
 
     async def entity_names(self, ids: Iterable[int]) -> dict[int, str]:
         """Namen über ESI `/universe/names` (24 h gecacht); unbekannte IDs als `#<id>`."""
@@ -94,9 +99,16 @@ class NameResolver:
         unknown = LocationInfo(structure_id, f"Unbekannte Struktur ({structure_id})", "structure", None)
         if character_id is None:
             return unknown
+        miss_key = (structure_id, character_id)
+        if self._clock() < self._structure_misses.get(miss_key, 0.0):
+            return unknown
         try:
             response = await self._esi.get(f"/universe/structures/{structure_id}", character_id=character_id)
         except (EsiForbidden, EsiNotFound):
+            self._structure_misses[miss_key] = self._clock() + STRUCTURE_MISS_SECONDS
+            return unknown
+        except EsiError as exc:
+            log.warning("Struktur %d nicht abrufbar: %s", structure_id, exc.message)
             return unknown
         data = response.data or {}
         system_id = data.get("solar_system_id")

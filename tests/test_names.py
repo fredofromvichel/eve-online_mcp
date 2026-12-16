@@ -87,3 +87,20 @@ async def test_other_location(svc: Services, router: respx.MockRouter) -> None:
 def test_type_name(svc: Services) -> None:
     assert svc.names.type_name(627) == "Thorax"
     assert svc.names.type_name(1) == "#1"
+
+
+async def test_structure_forbidden_is_remembered(svc: Services, router: respx.MockRouter) -> None:
+    """Jede 403 zählt gegen das ESI-Fehlerlimit: nicht bei jedem Aufruf erneut fragen."""
+    route = router.get(f"{ESI}/universe/structures/{STRUCTURE_ID}").mock(
+        return_value=httpx.Response(403, json={"error": "Forbidden"})
+    )
+    await svc.names.locations([STRUCTURE_ID], character_id=CID)
+    second = await svc.names.locations([STRUCTURE_ID], character_id=CID)
+    assert second[STRUCTURE_ID].name == f"Unbekannte Struktur ({STRUCTURE_ID})"
+    assert route.call_count == 1
+
+
+async def test_structure_esi_failure_named_unknown(svc: Services, router: respx.MockRouter) -> None:
+    router.get(f"{ESI}/universe/structures/{STRUCTURE_ID}").mock(return_value=httpx.Response(503))
+    locations = await svc.names.locations([STRUCTURE_ID], character_id=CID)
+    assert locations[STRUCTURE_ID].name == f"Unbekannte Struktur ({STRUCTURE_ID})"

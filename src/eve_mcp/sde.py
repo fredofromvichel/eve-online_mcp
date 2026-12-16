@@ -7,7 +7,7 @@ import json
 import logging
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,6 +18,9 @@ from eve_mcp.config import Settings
 from eve_mcp.db import Database
 
 log = logging.getLogger(__name__)
+
+# Wartezeiten (s) nach fehlgeschlagenen Importen, solange die SDE noch nicht vollständig ist
+RETRY_DELAYS: tuple[float, ...] = (60, 120, 300, 600)
 
 SDE_TABLES: tuple[str, ...] = (
     "types",
@@ -236,10 +239,18 @@ class SdeNotReady(Exception):
 class SdeSync:
     """Lädt geänderte SDE-Tabellen herunter und importiert sie."""
 
-    def __init__(self, settings: Settings, db: Database, http: httpx.AsyncClient) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        db: Database,
+        http: httpx.AsyncClient,
+        *,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._settings = settings
         self._db = db
         self._http = http
+        self._sleep = sleep
 
     def _stored_version(self, table: str) -> str | None:
         row = self._db.query_one("SELECT version FROM sde_meta WHERE table_name = ?", (table,))
@@ -295,12 +306,21 @@ class SdeSync:
             return import_table(self._db, table, lines, version=version, release=release)
 
     async def run_forever(self) -> None:
+        """Synchronisiert regelmäßig; solange die SDE unvollständig ist, mit kurzen Wiederholungen."""
+        failures = 0
         while True:
             try:
                 await self.sync()
             except Exception:
                 log.exception("SDE-Synchronisation fehlgeschlagen")
-            await asyncio.sleep(self._settings.sde_refresh_hours * 3600)
+            if Sde(self._db).is_ready():
+                failures = 0
+                delay = self._settings.sde_refresh_hours * 3600.0
+            else:
+                delay = RETRY_DELAYS[min(failures, len(RETRY_DELAYS) - 1)]
+                failures += 1
+                log.warning("Statische Daten unvollständig, neuer Versuch in %d s", delay)
+            await self._sleep(delay)
 
 
 @dataclass(frozen=True)
