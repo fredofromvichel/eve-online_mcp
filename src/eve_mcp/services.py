@@ -7,7 +7,6 @@ import contextlib
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any
 
 import httpx
 
@@ -17,6 +16,7 @@ from eve_mcp.crypto import TokenCipher
 from eve_mcp.db import Database
 from eve_mcp.esi import EsiClient
 from eve_mcp.httpcache import HttpCache
+from eve_mcp.names import NameResolver
 from eve_mcp.sde import Sde, SdeSync
 from eve_mcp.sso import SsoClient
 from eve_mcp.tokens import TokenStore
@@ -36,7 +36,7 @@ class Services:
     sde_sync: SdeSync
     sso: SsoClient
     tokens: TokenStore
-    names: Any = None  # NameResolver, ab Task 7
+    names: NameResolver
     _background: list[asyncio.Task[None]] = field(default_factory=list)
 
     async def startup(self, *, background_tasks: bool = True) -> None:
@@ -80,13 +80,15 @@ def build_services(settings: Settings) -> Services:
     sso = SsoClient(settings, http)
     token_store = TokenStore(db, TokenCipher(settings.token_encryption_key.get_secret_value()), sso)
     esi = EsiClient(settings, HttpCache(db), http, token_store)
+    sde_data = Sde(db)
     return Services(
         settings=settings,
         db=db,
         http=http,
         esi=esi,
-        sde=Sde(db),
+        sde=sde_data,
         sde_sync=SdeSync(settings, db, http),
         sso=sso,
         tokens=token_store,
+        names=NameResolver(esi, sde_data),
     )

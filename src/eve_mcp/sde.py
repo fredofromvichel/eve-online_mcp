@@ -521,3 +521,17 @@ class Sde:
             "SELECT station_id FROM sde_stations WHERE system_id = ? ORDER BY station_id", (system_id,)
         )
         return [int(r["station_id"]) for r in rows]
+
+    def station_systems(self, ids: Iterable[int]) -> dict[int, int]:
+        """NPC-Station → Sonnensystem."""
+        self._check()
+        unique = sorted({int(i) for i in ids})
+        result: dict[int, int] = {}
+        for chunk in _chunks(unique):
+            marks = ", ".join("?" for _ in chunk)
+            rows = self._db.query(
+                f"SELECT station_id, system_id FROM sde_stations WHERE station_id IN ({marks})",  # noqa: S608
+                chunk,
+            )
+            result.update({int(r["station_id"]): int(r["system_id"]) for r in rows})
+        return result

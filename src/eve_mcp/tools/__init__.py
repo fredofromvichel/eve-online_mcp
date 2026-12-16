@@ -11,4 +11,6 @@ if TYPE_CHECKING:
 
 
 def register_tools(server: MCPServer, services: Services) -> None:
-    """Registriert alle Tools am Server (wird in späteren Schritten befüllt)."""
+    from eve_mcp.tools.character import register_character_tools
+
+    register_character_tools(server, services)
