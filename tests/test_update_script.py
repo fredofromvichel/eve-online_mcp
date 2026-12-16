@@ -50,9 +50,11 @@ class Setup:
             ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=self.env
         ).stdout.strip()
 
-    def push_new_commit(self) -> str:
-        (self.upstream / "neu.txt").write_text("neu\n")
-        self.git(self.upstream, "add", "neu.txt")
+    def push_new_commit(self, path: str = "neu.txt") -> str:
+        target = self.upstream / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("neu\n")
+        self.git(self.upstream, "add", path)
         self.git(self.upstream, "commit", "-q", "-m", "neuer Stand")
         self.git(self.upstream, "push", "-q", "origin", "main")
         return self.git(self.upstream, "rev-parse", "HEAD")
@@ -133,6 +135,36 @@ def test_new_commit_ci_green_deploys(setup: Setup) -> None:
     assert "docker compose up -d" in calls
     assert "docker image prune -f" in calls
     assert calls.index("docker tag eve-mcp:latest eve-mcp:previous") < calls.index("docker compose build")
+
+
+@pytest.mark.parametrize("path", ["docker-compose.yml", "deploy/update.sh"])
+def test_deploy_changes_need_manual_approval(setup: Setup, path: str) -> None:
+    """update.sh läuft als root: Änderungen an Compose oder deploy/ nie unbeaufsichtigt übernehmen."""
+    old = setup.git(setup.work, "rev-parse", "HEAD")
+    setup.push_new_commit(path)
+    result = setup.run()
+    assert result.returncode == 1
+    assert "manuell" in result.stdout + result.stderr
+    assert path in result.stdout + result.stderr
+    assert setup.git(setup.work, "rev-parse", "HEAD") == old
+    assert not any("compose build" in c for c in setup.calls())
+
+
+def test_weekly_rebuild_continues_while_deploy_change_waits(setup: Setup) -> None:
+    old = setup.git(setup.work, "rev-parse", "HEAD")
+    setup.push_new_commit("docker-compose.yml")
+    result = setup.run("--rebuild")
+    assert result.returncode == 1
+    assert setup.git(setup.work, "rev-parse", "HEAD") == old
+    assert "docker compose build --pull --no-cache" in setup.calls()
+
+
+def test_deploy_changes_allowed_explicitly(setup: Setup) -> None:
+    new = setup.push_new_commit("docker-compose.yml")
+    result = setup.run(ALLOW_DEPLOY_CHANGES="1")
+    assert result.returncode == 0, result.stderr
+    assert setup.git(setup.work, "rev-parse", "HEAD") == new
+    assert "docker compose build" in setup.calls()
 
 
 def test_unhealthy_rolls_back(setup: Setup) -> None:

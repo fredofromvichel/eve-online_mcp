@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "Read-only MCP server for EVE Online character and public game data"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT" }
 dependencies = [
     "mcp>=2.3,<3",
     "httpx>=0.28",

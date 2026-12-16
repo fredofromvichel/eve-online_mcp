@@ -19,6 +19,9 @@ server {
     listen [::]:80;
     server_name eve-mcp.example.com;
 
+    access_log /var/log/nginx/eve-mcp.access.log eve_mcp_anon;
+    error_log  /var/log/nginx/eve-mcp.error.log crit;
+
     location /.well-known/acme-challenge/ {
         root /var/www/html;
     }

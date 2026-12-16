@@ -106,8 +106,8 @@ Docker-Container „eve-mcp“ (non-root, Read-only-Dateisystem)
 | Logs | keine Tokens, Secrets oder Authorization-Header; IPs gekürzt (IPv4 /24, IPv6 /48) |
 | Container | UID 10001, Read-only-Root-FS, nur `/data` beschreibbar, `no-new-privileges`, alle Capabilities entfernt, Port nur auf `127.0.0.1` |
 | ESI | ausschließlich lesende Scopes |
-| Repo | öffentlich, ohne echte Werte; `.env` steht in `.gitignore`; Secret Scanning, Push Protection und Dependabot aktiv |
-| Updates | täglich automatisch, nur Commits mit grüner CI; wöchentlicher Neubau mit aktuellem Basis-Image; Rollback bei fehlgeschlagenem Healthcheck |
+| Repo | öffentlich, ohne echte Werte; `.env` steht in `.gitignore`; Secret Scanning, Push Protection und Dependabot-Warnungen in den Repo-Einstellungen einschalten (siehe [Voraussetzungen](#voraussetzungen)) |
+| Updates | täglich automatisch, nur Commits mit grüner CI; Änderungen an `docker-compose.yml` oder `deploy/` nur nach manueller Freigabe; wöchentlicher Neubau mit aktuellem Basis-Image; Rollback bei fehlgeschlagenem Healthcheck |
 
 Details und Bedrohungsmodell: [DOCS.md → Sicherheitsmodell](DOCS.md#3-sicherheitsmodell).
 
@@ -125,6 +125,11 @@ Details und Bedrohungsmodell: [DOCS.md → Sicherheitsmodell](DOCS.md#3-sicherhe
 ```bash
 sudo apt install nginx certbot python3-certbot-nginx git curl apache2-utils
 ```
+
+**Einmalig im GitHub-Repository** (nur der Inhaber; unter *Settings → Advanced Security* bzw.
+*Code security*): *Dependabot alerts*, *Dependabot security updates*, *Secret Protection* bzw.
+*Secret scanning* und *Push protection* einschalten. Den GitHub-Account mit Zwei-Faktor-Anmeldung
+schützen – wer auf `main` schreiben kann, bestimmt, welcher Code auf dem Server läuft.
 
 ---
 
@@ -174,11 +179,12 @@ sie werden schon jetzt angefordert, damit später kein erneuter Login nötig ist
 ### 2. Repository nach `/opt/eve-mcp` klonen
 
 ```bash
-sudo git clone https://github.com/fredofromvichel/eve-online_mcp.git /opt/eve-mcp
+sudo git clone https://github.com/<owner>/eve-online_mcp.git /opt/eve-mcp
 cd /opt/eve-mcp
 ```
 
-Als root klonen: Das Update-Skript läuft später ebenfalls als root.
+`<owner>` durch den GitHub-Account ersetzen, unter dem das Repository liegt. Als root klonen: Das
+Update-Skript läuft später ebenfalls als root.
 
 ### 3. `.env` anlegen
 
@@ -345,6 +351,21 @@ Die Units erwarten das Repository unter `/opt/eve-mcp`.
 3. Wird der Container innerhalb von 120 s nicht `healthy`, stellt das Skript den vorherigen Commit
    und das vorherige Image wieder her. Schlägt schon der Build fehl, bleibt der alte Container
    unverändert.
+4. Ändert ein neuer Stand `docker-compose.yml` oder etwas unter `deploy/`, übernimmt das Skript ihn
+   **nicht** automatisch (es läuft als root, und diese Dateien bestimmen die Rechte des Containers).
+   Der Lauf endet dann mit Fehler und nennt die Dateien; auch spätere Commits warten, bis du
+   freigibst. Prüfen und freigeben:
+
+   ```bash
+   cd /opt/eve-mcp && sudo git fetch origin main && sudo git diff HEAD origin/main -- docker-compose.yml deploy/
+   ```
+
+   ```bash
+   sudo ALLOW_DEPLOY_CHANGES=1 /opt/eve-mcp/deploy/update.sh
+   ```
+
+   Haben sich Dateien unter `deploy/systemd/` geändert, diese danach erneut nach
+   `/etc/systemd/system/` kopieren und `sudo systemctl daemon-reload` ausführen.
 
 Dependabot hält Abhängigkeiten, Basis-Image und GitHub Actions aktuell; Patch- und Minor-Updates
 werden nach grüner CI automatisch gemergt (frühestens 7 Tage nach Veröffentlichung), Major-Updates
@@ -389,7 +410,7 @@ nächste Update wieder den neuesten grünen Stand.
 | Antworten mit `stale: true`, „ESI ist nicht erreichbar“ oder „Fehler 502/503/504“ | ESI-Downtime (täglich ca. 11:00 UTC, einige Minuten). Es werden zwischengespeicherte Daten geliefert, sonst eine klare Meldung. Später erneut versuchen. |
 | „Unbekannte Struktur (…)“ | Spielerstruktur, auf die der Charakter keinen Docking-Zugriff (mehr) hat; ESI liefert dann keinen Namen. |
 | Container startet immer wieder neu | Konfigurationsfehler; `sudo docker compose logs eve-mcp` nennt die Variable (z. B. Token zu kurz, ungültiger Fernet-Schlüssel). |
-| Update wird nicht übernommen | `journalctl -u eve-mcp-update.service` lesen; meist ist die CI noch nicht grün oder GitHub war nicht erreichbar. |
+| Update wird nicht übernommen | `journalctl -u eve-mcp-update.service` lesen; meist ist die CI noch nicht grün, GitHub war nicht erreichbar, oder der neue Stand ändert `docker-compose.yml`/`deploy/` und wartet auf deine Freigabe (siehe [Updates](#updates-und-rollback)). |
 
 **Bearer-Token testen**, ohne dass er in der Shell-History landet:
 

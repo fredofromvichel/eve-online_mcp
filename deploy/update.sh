@@ -7,8 +7,12 @@
 # Nach dem Tausch wird auf den Docker-Healthcheck gewartet; schlägt er fehl, wird der vorherige
 # Stand (Git-Commit und Image) wiederhergestellt. Es werden keine Secrets gelesen oder ausgegeben.
 #
+# Das Skript läuft als root. Commits, die docker-compose.yml oder deploy/ ändern, werden daher nie
+# unbeaufsichtigt übernommen (Exit-Code 1 mit Hinweis); nach Prüfung einmalig mit
+# ALLOW_DEPLOY_CHANGES=1 aufrufen.
+#
 # Umgebungsvariablen (optional): REPO_DIR, GITHUB_API, GITHUB_REPO (owner/repo), HEALTH_TIMEOUT,
-# HEALTH_INTERVAL, LOCK_FILE.
+# HEALTH_INTERVAL, LOCK_FILE, ALLOW_DEPLOY_CHANGES.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,6 +24,7 @@ LOCK_FILE="${LOCK_FILE:-/run/lock/eve-mcp-update.lock}"
 SERVICE="eve-mcp"
 IMAGE="eve-mcp:latest"
 PREVIOUS="eve-mcp:previous"
+GUARDED_PATHS=(docker-compose.yml deploy/)
 
 log() {
     printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -101,7 +106,7 @@ main() {
 
     cd "$REPO_DIR"
     git fetch --quiet origin main
-    local current target merge=false
+    local current target merge=false blocked=false
     current="$(git rev-parse HEAD)"
     target="$(git rev-parse origin/main)"
 
@@ -111,14 +116,25 @@ main() {
             return 1
         fi
         if ci_green "$target"; then
-            log "Neuer Stand ${target:0:7} mit grüner CI gefunden"
-            merge=true
+            local guarded
+            guarded="$(git diff --name-only "$current" "$target" -- "${GUARDED_PATHS[@]}" | tr '\n' ' ')"
+            if [[ -n "$guarded" && "${ALLOW_DEPLOY_CHANGES:-0}" != "1" ]]; then
+                log "Neuer Stand ${target:0:7} ändert ${guarded% }: bitte prüfen und manuell übernehmen" \
+                    "(sudo ALLOW_DEPLOY_CHANGES=1 $0)"
+                blocked=true
+            else
+                log "Neuer Stand ${target:0:7} mit grüner CI gefunden"
+                merge=true
+            fi
         else
             log "Neuer Stand ${target:0:7}: CI nicht (noch nicht) grün, bleibe auf ${current:0:7}"
         fi
     fi
 
     if [[ "$merge" == false && "$rebuild" == false ]]; then
+        if [[ "$blocked" == true ]]; then
+            return 1
+        fi
         log "Keine Aktualisierung nötig (${current:0:7})"
         return 0
     fi
@@ -148,6 +164,9 @@ main() {
     if wait_healthy; then
         log "Aktualisierung erfolgreich ($(git rev-parse --short HEAD))"
         docker image prune -f >/dev/null
+        if [[ "$blocked" == true ]]; then
+            return 1
+        fi
         return 0
     fi
 

@@ -90,7 +90,8 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
   wartet der Client, statt weitere Fehler zu erzeugen.
 - Paginierte Endpunkte (`X-Pages`) werden Seite für Seite geladen, solange das Budget von
   8 Sekunden reicht; sonst folgt eine Teilantwort mit `partial: true`.
-- Die lesenden POST-Abfragen (z. B. `/universe/names`, `/route`) werden ebenso zwischengespeichert.
+- Die Namensabfragen per POST (`/universe/names`, `/universe/ids`) werden 24 Stunden
+  zwischengespeichert; Routen (`/route`) werden immer frisch abgefragt.
   Einträge, die seit mehr als 7 Tagen abgelaufen sind, werden beim Start entfernt.
 
 **SDE** (`sde.py`):
@@ -188,7 +189,8 @@ Navy Assembly Plant); mit `region` zählen alle Orders der Region. `region` hat 
 | Ungewollte Änderungen im Spiel | Nur lesende ESI-Scopes; einzige POSTs an ESI sind Abfragen (`/universe/ids`, `/universe/names`, `/route`, `/assets/names`) |
 | Verwundbare Abhängigkeiten oder Basis-Image | Dependabot (Python, Docker, Actions), täglicher Update-Lauf, wöchentlicher Neubau mit aktuellem Basis-Image, CI vor jedem Deploy |
 | Kompromittierter Update-Mechanismus | Kein Docker-Socket im Container; der Server baut selbst aus `main`, nur Fast-Forward, nur bei grüner CI; Rollback bei fehlgeschlagenem Healthcheck |
-| Secrets im öffentlichen Repo | `.env` in `.gitignore`, nur Platzhalter in `.env.example`, GitHub Secret Scanning mit Push Protection |
+| Schadcode über `main` (gekaperter GitHub-Account, manipulierte GitHub Action im Auto-Merge) | `update.sh` läuft als root: Änderungen an `docker-compose.yml` und `deploy/` werden nie automatisch übernommen, sondern brauchen `ALLOW_DEPLOY_CHANGES=1`. Übriger Code läuft nur im gehärteten Container (Zugriff auf die eigenen, nur lesenden EVE-Tokens bleibt möglich). GitHub-Account mit 2FA schützen. Offen: GitHub Actions sind per Versions-Tag statt Commit-SHA gepinnt |
+| Secrets im öffentlichen Repo | `.env` in `.gitignore`, nur Platzhalter in `.env.example`, GitHub Secret Scanning mit Push Protection (in den Repo-Einstellungen einzuschalten, siehe README) |
 
 ### 3.2 SPEC §6 Punkt für Punkt
 
@@ -201,7 +203,7 @@ Navy Assembly Plant); mit `region` zählen alle Orders der Region. `region` hat 
 | Keine Tokens/Secrets/Authorization-Header in Logs; IPs anonymisiert | `logsetup.py`, `AccessLogMiddleware`, nginx-`log_format eve_mcp_anon` |
 | Kein Token in URLs oder Query-Strings | Bearer nur im Header; SSO-Code wird sofort eingelöst und nicht geloggt; nginx loggt `$uri` ohne Query |
 | Container: Non-root, Read-only, nur `/data`, `no-new-privileges`, nur interner Port | `Dockerfile`, `docker-compose.yml` |
-| `.env` in `.gitignore`, `.env.example` mit Platzhaltern; Secret Scanning und Dependabot | `.gitignore`, `.env.example`, Repository-Einstellungen, `.github/dependabot.yml` |
+| `.env` in `.gitignore`, `.env.example` mit Platzhaltern; Secret Scanning und Dependabot | `.gitignore`, `.env.example`, `.github/dependabot.yml`; Secret Scanning, Push Protection und Dependabot-Warnungen schaltet der Repo-Inhaber in den GitHub-Einstellungen ein (README, Voraussetzungen) |
 
 ---
 
@@ -239,6 +241,9 @@ Nach jeder Änderung: `sudo docker compose up -d` (erstellt den Container mit de
    bricht das Skript mit Meldung ab.
 3. GitHub-API (ohne Token, öffentliches Repo): Gibt es für genau diesen Commit einen erfolgreichen
    Lauf von `ci.yml`? Wenn nicht, bleibt alles unverändert. Owner/Repo kommen aus dem Git-Remote.
+   Ändert der neue Stand `docker-compose.yml` oder `deploy/`, wird er nicht übernommen (Exit-Code 1
+   mit Hinweis), bis das Skript mit `ALLOW_DEPLOY_CHANGES=1` gestartet wird; ein `--rebuild` des
+   aktuellen Stands läuft trotzdem.
 4. Laufendes Image als `eve-mcp:previous` sichern, `git merge --ff-only`, `docker compose build`
    (bei `--rebuild` mit `--pull --no-cache`). Scheitert der Build, wird der Git-Stand zurückgesetzt.
 5. `docker compose up -d`, dann bis zu 120 s auf `healthy` warten.
@@ -246,7 +251,7 @@ Nach jeder Änderung: `sudo docker compose up -d` (erstellt den Container mit de
    Container ohne Build neu starten, Exit-Code 1.
 
 Optionale Umgebungsvariablen des Skripts: `REPO_DIR`, `GITHUB_API`, `GITHUB_REPO`,
-`HEALTH_TIMEOUT`, `HEALTH_INTERVAL`, `LOCK_FILE`.
+`HEALTH_TIMEOUT`, `HEALTH_INTERVAL`, `LOCK_FILE`, `ALLOW_DEPLOY_CHANGES`.
 
 In GitHub mergt die CI Dependabot-Pull-Requests für Patch- und Minor-Updates automatisch, sobald
 Lint, Tests und Docker-Build grün sind; Major-Updates bleiben zur manuellen Prüfung liegen.

@@ -28,10 +28,9 @@ Erste Version (Phase 1 / MVP aus `docs/SPEC.md` §5.1).
 - Docker-Image (non-root, Read-only-Root-FS) und `docker-compose.yml`.
 - nginx-Beispielkonfiguration mit TLS, Basic Auth und anonymisierten Logs.
 - Automatische Aktualisierung über `deploy/update.sh` und systemd-Timer: täglich nur bei grüner CI,
-  wöchentlicher Neubau, Rollback bei fehlgeschlagenem Healthcheck.
+  wöchentlicher Neubau, Rollback bei fehlgeschlagenem Healthcheck; Änderungen an
+  `docker-compose.yml` und `deploy/` nur nach manueller Freigabe.
 - GitHub Actions (Lint, Typprüfung, Tests, Docker-Smoke-Test) und Dependabot mit automatischem
   Merge von Patch- und Minor-Updates.
 - Dokumentation: `README.md`, `DOCS.md`, `docs/SPEC.md`, `docs/DESIGN.md`.
 
-[Unreleased]: https://github.com/fredofromvichel/eve-online_mcp/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/fredofromvichel/eve-online_mcp/releases/tag/v0.1.0
