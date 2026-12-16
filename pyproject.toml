@@ -1,0 +1,57 @@
+[project]
+name = "eve-mcp"
+version = "0.1.0"
+description = "Read-only MCP server for EVE Online character and public game data"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "mcp>=2.3,<3",
+    "httpx>=0.28",
+    "pydantic-settings>=2.7",
+    "pyjwt[crypto]>=2.10",
+    "cryptography>=44",
+    "starlette>=0.48",
+    "uvicorn>=0.34",
+]
+
+[project.scripts]
+eve-mcp = "eve_mcp.app:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15",
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "respx>=0.22",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eve_mcp"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S311"]
+"scripts/**" = ["S310"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+python_version = "3.12"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
