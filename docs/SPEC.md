@@ -2,6 +2,8 @@
 
 Stand: 16.12.2026 · Version 1.0 · Status: freigegeben zur Umsetzung
 
+> Ergänzungen und Abweichungen (u. a. statische Daten über die SDE-API statt ESI-`/universe`): siehe [`DESIGN.md`](DESIGN.md).
+
 ## 1. Ziel
 
 Ein selbst gehosteter, **read-only** MCP-Server, über den Claude (Web, Desktop, Mobile) jederzeit die Daten der eigenen EVE-Online-Charaktere und öffentliche Spieldaten abrufen kann – auch unterwegs, ohne laufenden EVE-Client und ohne Pyfa.
