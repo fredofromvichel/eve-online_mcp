@@ -1,0 +1,68 @@
+{
+  "release": "fixture",
+  "buildNumber": 3851707,
+  "releaseDate": "2026-12-16T11:08:33Z",
+  "sourceRelease": "20261216T110833Z",
+  "tables": {
+    "types": {
+      "version": "fixture-types-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/types.jsonl"
+      }
+    },
+    "typeDogma": {
+      "version": "fixture-typeDogma-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/typeDogma.jsonl"
+      }
+    },
+    "groups": {
+      "version": "fixture-groups-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/groups.jsonl"
+      }
+    },
+    "categories": {
+      "version": "fixture-categories-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/categories.jsonl"
+      }
+    },
+    "dogmaAttributes": {
+      "version": "fixture-dogmaAttributes-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/dogmaAttributes.jsonl"
+      }
+    },
+    "dogmaUnits": {
+      "version": "fixture-dogmaUnits-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/dogmaUnits.jsonl"
+      }
+    },
+    "mapSolarSystems": {
+      "version": "fixture-mapSolarSystems-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/mapSolarSystems.jsonl"
+      }
+    },
+    "mapConstellations": {
+      "version": "fixture-mapConstellations-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/mapConstellations.jsonl"
+      }
+    },
+    "mapRegions": {
+      "version": "fixture-mapRegions-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/mapRegions.jsonl"
+      }
+    },
+    "npcStations": {
+      "version": "fixture-npcStations-1",
+      "jsonl": {
+        "url": "https://sde.test/fixture/npcStations.jsonl"
+      }
+    }
+  }
+}

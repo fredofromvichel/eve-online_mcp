@@ -1,0 +1,6 @@
+{"categoryID": 4, "iconID": 22, "name": {"de": "Material", "en": "Material", "es": "Material", "fr": "Matériau", "ja": "資源", "ko": "자원", "ru": "Материал", "zh": "材料"}, "published": true}
+{"categoryID": 6, "name": {"de": "Schiff", "en": "Ship", "es": "Nave", "fr": "Vaisseau", "ja": "艦船", "ko": "함선", "ru": "Корабль", "zh": "舰船"}, "published": true}
+{"categoryID": 7, "iconID": 67, "name": {"de": "Modul", "en": "Module", "es": "Módulo", "fr": "Module", "ja": "モジュール", "ko": "모듈", "ru": "Модуль", "zh": "装备"}, "published": true}
+{"categoryID": 8, "name": {"de": "Ladung", "en": "Charge", "es": "Carga", "fr": "Charge", "ja": "チャージ", "ko": "차지", "ru": "Заряд", "zh": "弹药"}, "published": true}
+{"categoryID": 16, "iconID": 33, "name": {"de": "Skill", "en": "Skill", "es": "Habilidad", "fr": "Compétence", "ja": "スキル", "ko": "스킬", "ru": "Навык", "zh": "技能"}, "published": true}
+{"categoryID": 18, "iconID": 0, "name": {"de": "Drohne", "en": "Drone", "es": "Dron", "fr": "Drone", "ja": "ドローン", "ko": "드론", "ru": "Дрон", "zh": "无人机"}, "published": true}
