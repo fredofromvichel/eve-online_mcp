@@ -13,6 +13,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 - Tool `esi_get`: generischer Lesezugriff auf alle 173 GET-Routen der ESI-Spec mit Scope-Prüfung
   und Namensauflösung.
 - Tool `set_waypoint`: setzt einen Autopilot-Wegpunkt (einzige ändernde Aktion).
+- Englische README (`README.en.md`); ein Test hält die Scope-Listen beider READMEs mit dem Code
+  synchron.
 - Jedes Charakter-Tool prüft vorab, ob der nötige Scope erteilt ist, und nennt ihn sonst.
 
 ### Geändert
@@ -21,6 +23,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
   Scopes inkl. Kontakte, ohne Corp-Wallets, plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
   (`/auth/login`); fehlt einer der Scopes in der EVE-Anwendung, scheitert der Login.
 - Verständliche Fehlermeldung bei ESI 403 wegen fehlender Corporation-Rolle.
+- Hersteller in der Doku: Fenris Creations (bis Mai 2026 CCP Games), Markenhinweis aktualisiert.
 
 ### Behoben
 

@@ -1,5 +1,7 @@
 # eve-mcp – EVE Online für Claude
 
+🇬🇧 [English version](README.en.md)
+
 Ein selbst gehosteter **MCP-Server** (Model Context Protocol), über den Claude die Daten deiner
 EVE-Online-Charaktere lesen kann: Standort, Skills, Assets, Wallet, Marktorders, Fittings – dazu
 Marktpreise, Routen und statische Spieldaten. Der Server läuft als Docker-Container auf einem
@@ -267,7 +269,7 @@ Dann `sudo nano .env` und ausfüllen:
 | `EVE_CALLBACK_URL` | leer lassen (Standard: `PUBLIC_BASE_URL` + `/auth/callback`); muss exakt der Callback URL der EVE-Anwendung entsprechen |
 | `ALLOWED_CHARACTER_IDS` | vorerst leer lassen, siehe Schritt 7 |
 | `TOKEN_ENCRYPTION_KEY` | Ausgabe des zweiten Befehls; geht er verloren, ist nur ein neuer Login nötig |
-| `ESI_USER_AGENT_CONTACT` | deine Kontakt-E-Mail (geht im User-Agent an CCP) |
+| `ESI_USER_AGENT_CONTACT` | deine Kontakt-E-Mail (geht im User-Agent an Fenris Creations, den Betreiber von EVE Online) |
 | `ESI_USER_AGENT_URL` | URL dieses Repositorys oder deiner Projektseite |
 
 `DATA_DIR`, `LOG_LEVEL`, `DEFAULT_HUB` und `HOST_PORT` können auf den Vorgaben bleiben.
@@ -535,5 +537,6 @@ Jede Änderung an `main` durchläuft die GitHub-CI (Lint, Typen, Tests, Docker-B
 
 Noch nicht festgelegt. Ohne Lizenzdatei gelten die gesetzlichen Standardrechte.
 
-EVE Online und das EVE-Logo sind eingetragene Marken von CCP hf. Dieses Projekt steht in keiner
-Verbindung zu CCP hf.
+EVE Online, Fenris Creations und alle zugehörigen Logos sind Marken von Fenris Creations (bis Mai
+2026 CCP Games). Dieses Projekt ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu
+Fenris Creations.

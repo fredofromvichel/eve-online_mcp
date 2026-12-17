@@ -109,16 +109,16 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
 1. **Login:** `/auth/login` erzeugt `state` und PKCE-Verifier (S256), merkt sie sich 10 Minuten
    (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 61 Scopes aus `sso.SCOPES` weiter.
 2. **Callback:** `state` wird einmalig eingelöst, der Code mit Client-ID/Secret (HTTP Basic) gegen
-   Tokens getauscht. Das Access-Token (JWT) wird mit den JWKS von CCP geprüft: Signatur, Ablauf,
+   Tokens getauscht. Das Access-Token (JWT) wird mit den JWKS von EVE SSO geprüft: Signatur, Ablauf,
    `iss`, `aud` (Client-ID und `EVE Online`) und `sub = CHARACTER:EVE:<id>`.
 3. **Allowlist:** Steht der Charakter nicht in `ALLOWED_CHARACTER_IDS`, wird der Refresh-Token
-   sofort bei CCP widerrufen und nichts gespeichert (Antwort 403 mit der ID).
+   sofort bei EVE SSO widerrufen und nichts gespeichert (Antwort 403 mit der ID).
 4. **Speichern:** Refresh-Token Fernet-verschlüsselt in SQLite, Access-Token nur im Speicher,
    dazu Name und erteilte Scopes.
 5. **Verwenden:** Ein Access-Token wird genutzt, solange es noch mindestens 60 Sekunden gilt,
-   sonst wird es mit dem Refresh-Token erneuert. Gibt CCP einen neuen Refresh-Token zurück
+   sonst wird es mit dem Refresh-Token erneuert. Gibt EVE SSO einen neuen Refresh-Token zurück
    (Rotation), ersetzt er den alten.
-6. **Ungültig:** Antwortet CCP mit `invalid_grant` (z. B. nach Passwortwechsel) oder lässt sich der
+6. **Ungültig:** Antwortet EVE SSO mit `invalid_grant` (z. B. nach Passwortwechsel) oder lässt sich der
    gespeicherte Token nicht entschlüsseln (neuer `TOKEN_ENCRYPTION_KEY`), wird der Charakter als
    ungültig markiert. Tools melden dann, dass `/auth/login` nötig ist; `/auth/status` zeigt den
    Grund.
@@ -242,7 +242,7 @@ Alle Werte stehen in `/opt/eve-mcp/.env` (siehe `.env.example`).
 | `ALLOWED_CHARACTER_IDS` | für Tools | Kommagetrennte Character-IDs; die erste ist der Standard |
 | `TOKEN_ENCRYPTION_KEY` | ja | Fernet-Schlüssel |
 | `ESI_COMPATIBILITY_DATE` | nein | Standard `2026-11-19`; nur bewusst ändern (siehe 4.6) |
-| `ESI_USER_AGENT_CONTACT`, `ESI_USER_AGENT_URL` | ja | Kontakt und Projekt-URL für den User-Agent an CCP |
+| `ESI_USER_AGENT_CONTACT`, `ESI_USER_AGENT_URL` | ja | Kontakt und Projekt-URL für den User-Agent an Fenris Creations (Betreiber von EVE Online, ehemals CCP Games) |
 | `DATA_DIR` | nein | Standard `/data` |
 | `LOG_LEVEL` | nein | `DEBUG`, `INFO` (Standard), `WARNING`, `ERROR` |
 | `DEFAULT_HUB` | nein | `jita` (Standard), `amarr`, `dodixie`, `rens`, `hek` |
@@ -336,7 +336,7 @@ geprüft und die Tests (auch `-m live`) mit dem neuen Wert gelaufen sind.
 
 | Thema | SPEC | Umsetzung | Begründung |
 |---|---|---|---|
-| Statische Spieldaten | ESI `/universe/*`, `/dogma/*` | Lokale Kopie der SDE von `sde.evetech.net` in SQLite | CCP hat die statischen `/universe`-Routen mit dem Compatibility-Date `2026-11-19` entfernt; Details in [DESIGN.md §8](docs/DESIGN.md#8-statische-spieldaten-sde-api-statt-esi-universe-abweichung-von-spec) |
+| Statische Spieldaten | ESI `/universe/*`, `/dogma/*` | Lokale Kopie der SDE von `sde.evetech.net` in SQLite | Fenris Creations hat die statischen `/universe`-Routen mit dem Compatibility-Date `2026-11-19` entfernt; Details in [DESIGN.md §8](docs/DESIGN.md#8-statische-spieldaten-sde-api-statt-esi-universe-abweichung-von-spec) |
 | Stationsnamen | – | weiter über ESI `/universe/names` | stehen nicht in der SDE |
 | Container-Image | optional über GHCR | Server baut selbst | Ein Server, keine zusätzliche Registry nötig ([DESIGN.md §5](docs/DESIGN.md#5-automatische-aktualisierung)) |
 | `get_market_prices` | Hub | zusätzlich Parameter `region` | Preise einer ganzen Region ohne Stationsfilter |

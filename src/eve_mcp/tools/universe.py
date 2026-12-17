@@ -310,7 +310,7 @@ def register_universe_tools(server: MCPServer, services: Services) -> None:
     ) -> dict[str, Any]:
         """Aktuelle Marktpreise für 1–20 Items an einem Handelsknoten (nur Orders der Hub-Station) oder in
         einer Region: bester Kauf-/Verkaufspreis, Volumen, Spread in Prozent, Anzahl Orders sowie
-        CCP-Durchschnittspreis."""
+        von ESI berechneter Durchschnittspreis (`average_price`, `adjusted_price`)."""
         return await get_market_prices(services, items, hub, region)
 
     @server.tool(name="get_route", annotations=TOOL_ANNOTATIONS)

@@ -83,7 +83,7 @@ SCOPES: tuple[str, ...] = (
 
 VALID_ISSUERS = frozenset({"login.eveonline.com", "https://login.eveonline.com"})
 EVE_AUDIENCE = "EVE Online"
-JWT_LEEWAY_SECONDS = 60  # Uhrabweichung zwischen Server und CCP
+JWT_LEEWAY_SECONDS = 60  # Uhrabweichung zwischen Server und EVE SSO
 _SUB_PREFIX = "CHARACTER:EVE:"
 
 

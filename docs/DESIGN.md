@@ -65,7 +65,7 @@ Ziel: Sicherheitslücken schließen sich ohne Handarbeit. Ausfälle von wenigen 
 
 ## 8. Statische Spieldaten: SDE-API statt ESI-`/universe` (Abweichung von SPEC)
 
-Mit dem ESI-Compatibility-Date `2026-11-19` hat CCP die statischen `/universe`-Routen entfernt (`/universe/types`, `/universe/systems`, `/universe/stations`, `/universe/groups`, `/universe/categories`, `/universe/regions`, `/universe/constellations` u. a.). Ersatz ist die offizielle SDE-API unter `https://sde.evetech.net/tranquility/latest/` (CDN, unabhängig von der Downtime). Erhalten bleiben auf ESI: `/universe/ids`, `/universe/names`, `/universe/structures`, `/universe/system_jumps`, `/universe/system_kills`, ebenso `/dogma/attributes`.
+Mit dem ESI-Compatibility-Date `2026-11-19` hat Fenris Creations (ehemals CCP Games) die statischen `/universe`-Routen entfernt (`/universe/types`, `/universe/systems`, `/universe/stations`, `/universe/groups`, `/universe/categories`, `/universe/regions`, `/universe/constellations` u. a.). Ersatz ist die offizielle SDE-API unter `https://sde.evetech.net/tranquility/latest/` (CDN, unabhängig von der Downtime). Erhalten bleiben auf ESI: `/universe/ids`, `/universe/names`, `/universe/structures`, `/universe/system_jumps`, `/universe/system_kills`, ebenso `/dogma/attributes`.
 
 **Entscheidung:** Der Server synchronisiert die benötigten SDE-Tabellen als JSON Lines in die SQLite-Datenbank (beim Start im Hintergrund, danach alle 6 h; eine Tabelle wird nur neu geladen, wenn sich ihr `version`-Feld geändert hat). Alle Item-, Skill-, Dogma-, System- und Regionsdaten kommen damit lokal aus SQLite – schnell genug für die 10-s-Grenze und auch für Namenssuche nutzbar.
 
@@ -75,7 +75,7 @@ Stationsnamen stehen nicht in der SDE; sie kommen weiter über ESI `/universe/na
 
 | Verworfen | Warum |
 |---|---|
-| Älteres Compatibility-Date (`2026-08-18`) festhalten | Funktioniert nur, bis CCP alte Daten abschaltet; gegen die Richtung von CCP. |
+| Älteres Compatibility-Date (`2026-08-18`) festhalten | Funktioniert nur, bis Fenris alte Daten abschaltet; gegen die Richtung des Herstellers. |
 | SDE-API pro Datensatz abfragen | Erste Abfragen mit vielen Items (z. B. 300 Skills) würden die 10-s-Grenze reißen; keine lokale Namenssuche. |
 
 ## 9. Nicht-Ziele
