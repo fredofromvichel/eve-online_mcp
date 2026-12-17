@@ -568,7 +568,11 @@ Jede Änderung an `main` durchläuft die GitHub-CI (Lint, Typen, Tests, Docker-B
 
 ## Lizenz
 
-Noch nicht festgelegt. Ohne Lizenzdatei gelten die gesetzlichen Standardrechte.
+[MIT](LICENSE): Du darfst den Code beliebig nutzen, verändern und weitergeben – auch kommerziell –,
+solange der Copyright-Hinweis mit dem Verweis auf dieses Repository erhalten bleibt. Keine Gewähr.
+
+Ausgenommen sind Spieldaten von Fenris Creations: der SDE-Auszug in `tests/fixtures/sde/` und die
+Routenbeschreibungen in `src/eve_mcp/data/esi_routes.json` (siehe [LICENSE](LICENSE)).
 
 EVE Online, Fenris Creations und alle zugehörigen Logos sind Marken von Fenris Creations (bis Mai
 2026 CCP Games). Dieses Projekt ist ein inoffizielles Fan-Projekt und steht in keiner Verbindung zu

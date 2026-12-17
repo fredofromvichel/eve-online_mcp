@@ -569,7 +569,11 @@ Every change to `main` goes through GitHub CI (lint, types, tests, Docker build 
 
 ## License
 
-Not decided yet. Without a license file, the default statutory rights apply.
+[MIT](LICENSE): you may use, modify and distribute the code freely – including commercially – as
+long as the copyright notice with the reference to this repository is kept. No warranty.
+
+Excluded is game data of Fenris Creations: the SDE excerpt in `tests/fixtures/sde/` and the route
+summaries in `src/eve_mcp/data/esi_routes.json` (see [LICENSE](LICENSE)).
 
 EVE Online, Fenris Creations and all related logos are trademarks of Fenris Creations (CCP Games
 until May 2026). This project is an unofficial fan project and is not affiliated with Fenris

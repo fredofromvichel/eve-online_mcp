@@ -8,6 +8,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ### Hinzugefügt
 
+- Lizenz: MIT (`LICENSE`), Spieldaten von Fenris Creations ausgenommen.
 - Tool `get_capabilities`: erteilte und fehlende Scopes je Charakter, nutzbare Tools,
   Corporation-Rollen.
 - Tool `esi_get`: generischer Lesezugriff auf alle 173 GET-Routen der ESI-Spec mit Scope-Prüfung
