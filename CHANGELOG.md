@@ -6,6 +6,26 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Tool `get_capabilities`: erteilte und fehlende Scopes je Charakter, nutzbare Tools,
+  Corporation-Rollen.
+- Tool `esi_get`: generischer Lesezugriff auf alle 173 GET-Routen der ESI-Spec mit Scope-Prüfung
+  und Namensauflösung.
+- Tool `set_waypoint`: setzt einen Autopilot-Wegpunkt (einzige ändernde Aktion).
+- Jedes Charakter-Tool prüft vorab, ob der nötige Scope erteilt ist, und nennt ihn sonst.
+
+### Geändert
+
+- Angeforderte Scopes von 19 auf 62 erweitert (alle in der EVE-Anwendung freigegebenen lesenden
+  Scopes plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
+  (`/auth/login`); fehlt einer der Scopes in der EVE-Anwendung, scheitert der Login.
+- Verständliche Fehlermeldung bei ESI 403 wegen fehlender Corporation-Rolle.
+
+### Behoben
+
+- `.gitignore` schloss mit `data/` auch Paketdaten unter `src/` aus; jetzt nur `/data/`.
+
 ## [0.1.0] - 2026-12-16
 
 Erste Version (Phase 1 / MVP aus `docs/SPEC.md` §5.1).

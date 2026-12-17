@@ -1,0 +1,1043 @@
+{
+ "compatibility_date": "2026-11-19",
+ "routes": [
+  {
+   "path": "/alliances",
+   "scope": null,
+   "summary": "List all alliances",
+   "paged": false
+  },
+  {
+   "path": "/alliances/{alliance_id}",
+   "scope": null,
+   "summary": "Get alliance's public information",
+   "paged": false
+  },
+  {
+   "path": "/alliances/{alliance_id}/contacts",
+   "scope": "esi-alliances.read_contacts.v1",
+   "summary": "Get alliance contacts",
+   "paged": true
+  },
+  {
+   "path": "/alliances/{alliance_id}/contacts/labels",
+   "scope": "esi-alliances.read_contacts.v1",
+   "summary": "Get alliance contact labels",
+   "paged": false
+  },
+  {
+   "path": "/alliances/{alliance_id}/corporations",
+   "scope": null,
+   "summary": "List alliance's corporations",
+   "paged": false
+  },
+  {
+   "path": "/alliances/{alliance_id}/icons",
+   "scope": null,
+   "summary": "Get alliance icon",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}",
+   "scope": null,
+   "summary": "Get character's public information",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/access-lists",
+   "scope": "esi-access.read_lists.v1",
+   "summary": "List Access Lists",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/access-lists/{access_list_id}",
+   "scope": "esi-access.read_lists.v1",
+   "summary": "Get Access List details",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/agents_research",
+   "scope": "esi-characters.read_agents_research.v1",
+   "summary": "Get agents research",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/assets",
+   "scope": "esi-assets.read_assets.v1",
+   "summary": "Get character assets",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/attributes",
+   "scope": "esi-skills.read_skills.v1",
+   "summary": "Get character attributes",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/blueprints",
+   "scope": "esi-characters.read_blueprints.v1",
+   "summary": "Get blueprints",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/calendar",
+   "scope": "esi-calendar.read_calendar_events.v1",
+   "summary": "List calendar event summaries",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/calendar/{event_id}",
+   "scope": "esi-calendar.read_calendar_events.v1",
+   "summary": "Get an event",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/calendar/{event_id}/attendees",
+   "scope": "esi-calendar.read_calendar_events.v1",
+   "summary": "Get attendees",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/clones",
+   "scope": "esi-clones.read_clones.v1",
+   "summary": "Get clones",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/contacts",
+   "scope": "esi-characters.read_contacts.v1",
+   "summary": "Get contacts",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/contacts/labels",
+   "scope": "esi-characters.read_contacts.v1",
+   "summary": "Get contact labels",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/contracts",
+   "scope": "esi-contracts.read_character_contracts.v1",
+   "summary": "Get contracts",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/contracts/{contract_id}/bids",
+   "scope": "esi-contracts.read_character_contracts.v1",
+   "summary": "Get contract bids",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/contracts/{contract_id}/items",
+   "scope": "esi-contracts.read_character_contracts.v1",
+   "summary": "Get contract items",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/corporationhistory",
+   "scope": null,
+   "summary": "Get corporation history",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/cosmetics/skinr",
+   "scope": "esi.cosmetic.char:read",
+   "summary": "List a character's owned SKINR licenses",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/cosmetics/skinr/components",
+   "scope": "esi.cosmetic.char:read",
+   "summary": "List a character's owned SKINR component licenses",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/fatigue",
+   "scope": "esi-characters.read_fatigue.v1",
+   "summary": "Get jump fatigue",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/fittings",
+   "scope": "esi-fittings.read_fittings.v1",
+   "summary": "Get fittings",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/fleet",
+   "scope": "esi-fleets.read_fleet.v1",
+   "summary": "Get character fleet info",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/freelance-jobs",
+   "scope": "esi-characters.read_freelance_jobs.v1",
+   "summary": "List character freelance jobs",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/freelance-jobs/{job_id}/participation",
+   "scope": "esi-characters.read_freelance_jobs.v1",
+   "summary": "Get character freelance job participation",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/fw/stats",
+   "scope": "esi-characters.read_fw_stats.v1",
+   "summary": "Overview of a character involved in faction warfare",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/implants",
+   "scope": "esi-clones.read_implants.v1",
+   "summary": "Get active implants",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/industry/jobs",
+   "scope": "esi-industry.read_character_jobs.v1",
+   "summary": "List character industry jobs",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/killmails/recent",
+   "scope": "esi-killmails.read_killmails.v1",
+   "summary": "Get a character's recent kills and losses",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/location",
+   "scope": "esi-location.read_location.v1",
+   "summary": "Get character location",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/loyalty/points",
+   "scope": "esi-characters.read_loyalty.v1",
+   "summary": "Get loyalty points",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mail",
+   "scope": "esi-mail.read_mail.v1",
+   "summary": "Return mail headers",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mail/labels",
+   "scope": "esi-mail.read_mail.v1",
+   "summary": "Get mail labels and unread counts",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mail/lists",
+   "scope": "esi-mail.read_mail.v1",
+   "summary": "Return mailing list subscriptions",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mail/{mail_id}",
+   "scope": "esi-mail.read_mail.v1",
+   "summary": "Return a mail",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/medals",
+   "scope": "esi-characters.read_medals.v1",
+   "summary": "Get medals",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mercenary-tactical-operations",
+   "scope": "esi-activities.read_character.v1",
+   "summary": "List Mercenary Tactical Operations",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mercenary-tactical-operations/{operation_id}",
+   "scope": "esi-activities.read_character.v1",
+   "summary": "Get Mercenary Tactical Operation details",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/military-campaigns/objectives",
+   "scope": "esi.activity.char:read",
+   "summary": "List character participation in military campaigns",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/military-campaigns/objectives/{objective_id}",
+   "scope": "esi.activity.char:read",
+   "summary": "Get character military campaign objective participation",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/mining",
+   "scope": "esi-industry.read_character_mining.v1",
+   "summary": "Character mining ledger",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/notifications",
+   "scope": "esi-characters.read_notifications.v1",
+   "summary": "Get character notifications",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/notifications/contacts",
+   "scope": "esi-characters.read_notifications.v1",
+   "summary": "Get new contact notifications",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/online",
+   "scope": "esi-location.read_online.v1",
+   "summary": "Get character online",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/orders",
+   "scope": "esi-markets.read_character_orders.v1",
+   "summary": "List open orders from a character",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/orders/history",
+   "scope": "esi-markets.read_character_orders.v1",
+   "summary": "List historical orders by a character",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/paragon-hub/skinr",
+   "scope": "esi.cosmetic.char:read",
+   "summary": "List a character's Paragon Hub SKINR listings",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/planets",
+   "scope": "esi-planets.manage_planets.v1",
+   "summary": "Get colonies",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/planets/{planet_id}",
+   "scope": "esi-planets.manage_planets.v1",
+   "summary": "Get colony layout",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/portrait",
+   "scope": null,
+   "summary": "Get character portraits",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/roles",
+   "scope": "esi-characters.read_corporation_roles.v1",
+   "summary": "Get character corporation roles",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/search",
+   "scope": "esi-search.search_structures.v1",
+   "summary": "Search on a string",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/ship",
+   "scope": "esi-location.read_ship_type.v1",
+   "summary": "Get current ship",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/skillqueue",
+   "scope": "esi-skills.read_skillqueue.v1",
+   "summary": "Get character's skill queue",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/skills",
+   "scope": "esi-skills.read_skills.v1",
+   "summary": "Get character skills",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/standings",
+   "scope": "esi-characters.read_standings.v1",
+   "summary": "Get standings",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/structures/mercenary-dens",
+   "scope": "esi-structures.read_character.v1",
+   "summary": "List Mercenary Dens",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/structures/mercenary-dens/{mercenary_den_id}",
+   "scope": "esi-structures.read_character.v1",
+   "summary": "Get Mercenary Den details",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/titles",
+   "scope": "esi-characters.read_titles.v1",
+   "summary": "Get character corporation titles",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/wallet",
+   "scope": "esi-wallet.read_character_wallet.v1",
+   "summary": "Get a character's wallet balance",
+   "paged": false
+  },
+  {
+   "path": "/characters/{character_id}/wallet/journal",
+   "scope": "esi-wallet.read_character_wallet.v1",
+   "summary": "Get character wallet journal",
+   "paged": true
+  },
+  {
+   "path": "/characters/{character_id}/wallet/transactions",
+   "scope": "esi-wallet.read_character_wallet.v1",
+   "summary": "Get wallet transactions",
+   "paged": false
+  },
+  {
+   "path": "/contracts/public/bids/{contract_id}",
+   "scope": null,
+   "summary": "Get public contract bids",
+   "paged": true
+  },
+  {
+   "path": "/contracts/public/items/{contract_id}",
+   "scope": null,
+   "summary": "Get public contract items",
+   "paged": true
+  },
+  {
+   "path": "/contracts/public/{region_id}",
+   "scope": null,
+   "summary": "Get public contracts",
+   "paged": true
+  },
+  {
+   "path": "/corporation/{corporation_id}/mining/extractions",
+   "scope": "esi-industry.read_corporation_mining.v1",
+   "summary": "Moon extraction timers",
+   "paged": true
+  },
+  {
+   "path": "/corporation/{corporation_id}/mining/observers",
+   "scope": "esi-industry.read_corporation_mining.v1",
+   "summary": "Corporation mining observers",
+   "paged": true
+  },
+  {
+   "path": "/corporation/{corporation_id}/mining/observers/{observer_id}",
+   "scope": "esi-industry.read_corporation_mining.v1",
+   "summary": "Observed corporation mining",
+   "paged": true
+  },
+  {
+   "path": "/corporations/npccorps",
+   "scope": null,
+   "summary": "Get npc corporations",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}",
+   "scope": null,
+   "summary": "Get corporation's public information",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/alliancehistory",
+   "scope": null,
+   "summary": "Get alliance history",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/assets",
+   "scope": "esi-assets.read_corporation_assets.v1",
+   "summary": "Get corporation assets",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/blueprints",
+   "scope": "esi-corporations.read_blueprints.v1",
+   "summary": "Get corporation blueprints",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/contacts",
+   "scope": "esi-corporations.read_contacts.v1",
+   "summary": "Get corporation contacts",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/contacts/labels",
+   "scope": "esi-corporations.read_contacts.v1",
+   "summary": "Get corporation contact labels",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/containers/logs",
+   "scope": "esi-corporations.read_container_logs.v1",
+   "summary": "Get all corporation ALSC logs",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/contracts",
+   "scope": "esi-contracts.read_corporation_contracts.v1",
+   "summary": "Get corporation contracts",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/contracts/{contract_id}/bids",
+   "scope": "esi-contracts.read_corporation_contracts.v1",
+   "summary": "Get corporation contract bids",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/contracts/{contract_id}/items",
+   "scope": "esi-contracts.read_corporation_contracts.v1",
+   "summary": "Get corporation contract items",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/customs_offices",
+   "scope": "esi-planets.read_customs_offices.v1",
+   "summary": "List corporation customs offices",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/divisions",
+   "scope": "esi-corporations.read_divisions.v1",
+   "summary": "Get corporation divisions",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/facilities",
+   "scope": "esi-corporations.read_facilities.v1",
+   "summary": "Get corporation facilities",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/freelance-jobs",
+   "scope": "esi-corporations.read_freelance_jobs.v1",
+   "summary": "List corporation freelance jobs",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/freelance-jobs/{job_id}/participants",
+   "scope": "esi-corporations.read_freelance_jobs.v1",
+   "summary": "List participants of a freelance job",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/fw/stats",
+   "scope": "esi-corporations.read_fw_stats.v1",
+   "summary": "Overview of a corporation involved in faction warfare",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/icons",
+   "scope": null,
+   "summary": "Get corporation icon",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/industry/jobs",
+   "scope": "esi-industry.read_corporation_jobs.v1",
+   "summary": "List corporation industry jobs",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/killmails/recent",
+   "scope": "esi-killmails.read_corporation_killmails.v1",
+   "summary": "Get a corporation's recent kills and losses",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/medals",
+   "scope": "esi-corporations.read_medals.v1",
+   "summary": "Get corporation medals",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/medals/issued",
+   "scope": "esi-corporations.read_medals.v1",
+   "summary": "Get corporation issued medals",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/members",
+   "scope": "esi-corporations.read_corporation_membership.v1",
+   "summary": "Get corporation members",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/members/limit",
+   "scope": "esi-corporations.track_members.v1",
+   "summary": "Get corporation member limit",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/members/titles",
+   "scope": "esi-corporations.read_titles.v1",
+   "summary": "Get corporation's members' titles",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/membertracking",
+   "scope": "esi-corporations.track_members.v1",
+   "summary": "Track corporation members",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/orders",
+   "scope": "esi-markets.read_corporation_orders.v1",
+   "summary": "List open orders from a corporation",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/orders/history",
+   "scope": "esi-markets.read_corporation_orders.v1",
+   "summary": "List historical orders from a corporation",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/projects",
+   "scope": "esi-corporations.read_projects.v1",
+   "summary": "List corporation projects",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/projects/{project_id}",
+   "scope": "esi-corporations.read_projects.v1",
+   "summary": "Get project details",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/projects/{project_id}/contribution/{character_id}",
+   "scope": "esi-corporations.read_projects.v1",
+   "summary": "Get your project contribution",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/projects/{project_id}/contributors",
+   "scope": "esi-corporations.read_projects.v1",
+   "summary": "List project contributors",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/roles",
+   "scope": "esi-corporations.read_corporation_membership.v1",
+   "summary": "Get corporation member roles",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/roles/history",
+   "scope": "esi-corporations.read_corporation_membership.v1",
+   "summary": "Get corporation member roles history",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/shareholders",
+   "scope": "esi-wallet.read_corporation_wallets.v1",
+   "summary": "Get corporation shareholders",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/standings",
+   "scope": "esi-corporations.read_standings.v1",
+   "summary": "Get corporation standings",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/starbases",
+   "scope": "esi-corporations.read_starbases.v1",
+   "summary": "Get corporation starbases (POSes)",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/starbases/{starbase_id}",
+   "scope": "esi-corporations.read_starbases.v1",
+   "summary": "Get starbase (POS) detail",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/structures",
+   "scope": "esi-corporations.read_structures.v1",
+   "summary": "Get corporation structures",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/structures/skyhooks",
+   "scope": "esi-structures.read_corporation.v1",
+   "summary": "List Skyhooks",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/structures/skyhooks/{skyhook_id}",
+   "scope": "esi-structures.read_corporation.v1",
+   "summary": "Get Skyhook details",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/structures/sovereignty-hubs",
+   "scope": "esi-structures.read_corporation.v1",
+   "summary": "List Sovereignty Hubs",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/structures/sovereignty-hubs/{sovereignty_hub_id}",
+   "scope": "esi-structures.read_corporation.v1",
+   "summary": "Get Sovereignty Hub details",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/titles",
+   "scope": "esi-corporations.read_titles.v1",
+   "summary": "Get corporation titles",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/wallets",
+   "scope": "esi-wallet.read_corporation_wallets.v1",
+   "summary": "Returns a corporation's wallet balance",
+   "paged": false
+  },
+  {
+   "path": "/corporations/{corporation_id}/wallets/{division}/journal",
+   "scope": "esi-wallet.read_corporation_wallets.v1",
+   "summary": "Get corporation wallet journal",
+   "paged": true
+  },
+  {
+   "path": "/corporations/{corporation_id}/wallets/{division}/transactions",
+   "scope": "esi-wallet.read_corporation_wallets.v1",
+   "summary": "Get corporation wallet transactions",
+   "paged": false
+  },
+  {
+   "path": "/cosmetics/skinr/{skinr_id}",
+   "scope": null,
+   "summary": "Get SKINR attributes",
+   "paged": false
+  },
+  {
+   "path": "/dogma/attributes",
+   "scope": null,
+   "summary": "Get attributes",
+   "paged": false
+  },
+  {
+   "path": "/dogma/attributes/{attribute_id}",
+   "scope": null,
+   "summary": "Get attribute information",
+   "paged": false
+  },
+  {
+   "path": "/dogma/dynamic/items/{type_id}/{item_id}",
+   "scope": null,
+   "summary": "Get dynamic item information",
+   "paged": false
+  },
+  {
+   "path": "/dogma/effects",
+   "scope": null,
+   "summary": "Get effects",
+   "paged": false
+  },
+  {
+   "path": "/dogma/effects/{effect_id}",
+   "scope": null,
+   "summary": "Get effect information",
+   "paged": false
+  },
+  {
+   "path": "/fleets/{fleet_id}",
+   "scope": "esi-fleets.read_fleet.v1",
+   "summary": "Get fleet information",
+   "paged": false
+  },
+  {
+   "path": "/fleets/{fleet_id}/members",
+   "scope": "esi-fleets.read_fleet.v1",
+   "summary": "Get fleet members",
+   "paged": false
+  },
+  {
+   "path": "/fleets/{fleet_id}/wings",
+   "scope": "esi-fleets.read_fleet.v1",
+   "summary": "Get fleet wings",
+   "paged": false
+  },
+  {
+   "path": "/freelance-jobs",
+   "scope": null,
+   "summary": "List freelance jobs",
+   "paged": false
+  },
+  {
+   "path": "/freelance-jobs/{job_id}",
+   "scope": null,
+   "summary": "Get freelance job details",
+   "paged": false
+  },
+  {
+   "path": "/fw/leaderboards",
+   "scope": null,
+   "summary": "List of the top factions in faction warfare",
+   "paged": false
+  },
+  {
+   "path": "/fw/leaderboards/characters",
+   "scope": null,
+   "summary": "List of the top pilots in faction warfare",
+   "paged": false
+  },
+  {
+   "path": "/fw/leaderboards/corporations",
+   "scope": null,
+   "summary": "List of the top corporations in faction warfare",
+   "paged": false
+  },
+  {
+   "path": "/fw/stats",
+   "scope": null,
+   "summary": "An overview of statistics about factions involved in faction warfare",
+   "paged": false
+  },
+  {
+   "path": "/fw/systems",
+   "scope": null,
+   "summary": "Ownership of faction warfare systems",
+   "paged": false
+  },
+  {
+   "path": "/fw/wars",
+   "scope": null,
+   "summary": "Data about which NPC factions are at war",
+   "paged": false
+  },
+  {
+   "path": "/incursions",
+   "scope": null,
+   "summary": "List incursions",
+   "paged": false
+  },
+  {
+   "path": "/industry/facilities",
+   "scope": null,
+   "summary": "List industry facilities",
+   "paged": false
+  },
+  {
+   "path": "/industry/systems",
+   "scope": null,
+   "summary": "List solar system cost indices",
+   "paged": false
+  },
+  {
+   "path": "/insurance/prices",
+   "scope": null,
+   "summary": "List insurance levels",
+   "paged": false
+  },
+  {
+   "path": "/killmails/{killmail_id}/{killmail_hash}",
+   "scope": null,
+   "summary": "Get a single killmail",
+   "paged": false
+  },
+  {
+   "path": "/loyalty/stores/{corporation_id}/offers",
+   "scope": null,
+   "summary": "List loyalty store offers",
+   "paged": false
+  },
+  {
+   "path": "/markets/groups",
+   "scope": null,
+   "summary": "Get item groups",
+   "paged": false
+  },
+  {
+   "path": "/markets/groups/{market_group_id}",
+   "scope": null,
+   "summary": "Get item group information",
+   "paged": false
+  },
+  {
+   "path": "/markets/prices",
+   "scope": null,
+   "summary": "List market prices",
+   "paged": false
+  },
+  {
+   "path": "/markets/structures/{structure_id}",
+   "scope": "esi-markets.structure_markets.v1",
+   "summary": "List orders in a structure",
+   "paged": true
+  },
+  {
+   "path": "/markets/{region_id}/history",
+   "scope": null,
+   "summary": "List historical market statistics in a region",
+   "paged": false
+  },
+  {
+   "path": "/markets/{region_id}/orders",
+   "scope": null,
+   "summary": "List orders in a region",
+   "paged": true
+  },
+  {
+   "path": "/markets/{region_id}/types",
+   "scope": null,
+   "summary": "List type IDs relevant to a market",
+   "paged": true
+  },
+  {
+   "path": "/meta/changelog",
+   "scope": null,
+   "summary": "Get changelog",
+   "paged": false
+  },
+  {
+   "path": "/meta/compatibility-dates",
+   "scope": null,
+   "summary": "Get compatibility dates",
+   "paged": false
+  },
+  {
+   "path": "/meta/name",
+   "scope": null,
+   "summary": "Get the name of ESI",
+   "paged": false
+  },
+  {
+   "path": "/meta/status",
+   "scope": null,
+   "summary": "Get health status",
+   "paged": false
+  },
+  {
+   "path": "/military-campaigns",
+   "scope": null,
+   "summary": "List military campaigns",
+   "paged": false
+  },
+  {
+   "path": "/military-campaigns/{campaign_id}",
+   "scope": null,
+   "summary": "Get military campaign details",
+   "paged": false
+  },
+  {
+   "path": "/military-campaigns/{campaign_id}/objectives",
+   "scope": null,
+   "summary": "List military campaign objectives",
+   "paged": false
+  },
+  {
+   "path": "/military-campaigns/{campaign_id}/objectives/{objective_id}",
+   "scope": null,
+   "summary": "Get military campaign objective details",
+   "paged": false
+  },
+  {
+   "path": "/paragon-hub/skinr",
+   "scope": null,
+   "summary": "List public Paragon Hub SKINR listings",
+   "paged": false
+  },
+  {
+   "path": "/paragon-hub/skinr/alliances/{alliance_id}",
+   "scope": "esi.cosmetic.char:read",
+   "summary": "List Paragon Hub SKINR listings targeted at an alliance",
+   "paged": false
+  },
+  {
+   "path": "/paragon-hub/skinr/characters/{character_id}",
+   "scope": "esi.cosmetic.char:read",
+   "summary": "List Paragon Hub SKINR listings targeted at a character",
+   "paged": false
+  },
+  {
+   "path": "/paragon-hub/skinr/corporations/{corporation_id}",
+   "scope": "esi.cosmetic.char:read",
+   "summary": "List Paragon Hub SKINR listings targeted at a corporation",
+   "paged": false
+  },
+  {
+   "path": "/skyhooks/raidable",
+   "scope": null,
+   "summary": "List (upcoming) raidable Skyhooks",
+   "paged": false
+  },
+  {
+   "path": "/sovereignty/campaigns",
+   "scope": null,
+   "summary": "List sovereignty campaigns",
+   "paged": false
+  },
+  {
+   "path": "/sovereignty/systems",
+   "scope": null,
+   "summary": "List sovereignty details for K-space systems",
+   "paged": false
+  },
+  {
+   "path": "/status",
+   "scope": null,
+   "summary": "Get the server's status",
+   "paged": false
+  },
+  {
+   "path": "/universe/structures",
+   "scope": null,
+   "summary": "List all public structures",
+   "paged": false
+  },
+  {
+   "path": "/universe/structures/{structure_id}",
+   "scope": "esi-universe.read_structures.v1",
+   "summary": "Get structure information",
+   "paged": false
+  },
+  {
+   "path": "/universe/system_jumps",
+   "scope": null,
+   "summary": "Get system jumps",
+   "paged": false
+  },
+  {
+   "path": "/universe/system_kills",
+   "scope": null,
+   "summary": "Get system kills",
+   "paged": false
+  },
+  {
+   "path": "/wars",
+   "scope": null,
+   "summary": "List wars",
+   "paged": false
+  },
+  {
+   "path": "/wars/{war_id}",
+   "scope": null,
+   "summary": "Get war information",
+   "paged": false
+  },
+  {
+   "path": "/wars/{war_id}/killmails",
+   "scope": null,
+   "summary": "List kills for a war",
+   "paged": true
+  }
+ ]
+}

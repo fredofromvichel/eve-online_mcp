@@ -36,11 +36,16 @@ def token_response(access: str, refresh: str = "rt-1") -> httpx.Response:
     )
 
 
-def test_scopes_match_spec() -> None:
-    assert len(SCOPES) == 19
+def test_scopes_match_operator_decision() -> None:
+    """DESIGN §10: alle Lese-Rechte der EVE-App plus Wegpunkte; keine sonstigen Schreibrechte."""
     assert SCOPES[0] == "publicData"
+    assert len(SCOPES) == len(set(SCOPES)) == 62
     assert "esi-universe.read_structures.v1" in SCOPES
-    assert not any("write" in s for s in SCOPES)
+    assert "esi-corporations.read_projects.v1" in SCOPES
+    assert "esi.cosmetic.char:read" in SCOPES
+    writes = [s for s in SCOPES if "write" in s or "manage" in s or "send" in s or "respond" in s]
+    assert writes == ["esi-ui.write_waypoint.v1"]
+    assert "esi-characters.write_contacts.v1" not in SCOPES
 
 
 def test_authorize_url_has_pkce_state_and_scopes(sso: SsoClient) -> None:

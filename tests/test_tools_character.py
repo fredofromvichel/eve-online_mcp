@@ -255,6 +255,8 @@ async def test_all_tools_read_only(server: MCPServer) -> None:
     assert tools
     for tool in tools:
         assert tool.annotations is not None, tool.name
-        assert tool.annotations.read_only_hint is True, tool.name
         assert tool.annotations.destructive_hint is not True, tool.name
         assert tool.description, tool.name
+        # einzige Ausnahme (DESIGN §10): Wegpunkt setzen verändert den Autopiloten im Spiel
+        assert tool.annotations.read_only_hint is (tool.name != "set_waypoint"), tool.name
+    assert "set_waypoint" in {tool.name for tool in tools}

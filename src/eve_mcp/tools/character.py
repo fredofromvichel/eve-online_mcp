@@ -9,6 +9,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
+from eve_mcp.capabilities import TOOL_SCOPES
 from eve_mcp.esi import EsiError, EsiResult
 from eve_mcp.security import display_security, security_class
 from eve_mcp.services import Services
@@ -107,7 +108,7 @@ async def character_overview(services: Services, character: str | None) -> dict[
 async def get_skills(
     services: Services, character: str | None, name_contains: str | None, group: str | None, limit: int
 ) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_skills"][0])
     cid = char.character_id
     result = await services.esi.get(f"/characters/{cid}/skills", character_id=cid)
     data = result.data or {}
@@ -150,7 +151,7 @@ async def get_skills(
 
 
 async def get_skill_queue(services: Services, character: str | None, limit: int) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_skill_queue"][0])
     cid = char.character_id
     result = await services.esi.get(f"/characters/{cid}/skillqueue", character_id=cid)
     entries = sorted(result.data or [], key=lambda e: int(e.get("queue_position", 0)))

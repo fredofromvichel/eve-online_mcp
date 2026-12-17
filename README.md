@@ -6,8 +6,9 @@ Marktpreise, Routen und statische Spieldaten. Der Server läuft als Docker-Conta
 eigenen Debian-Server hinter nginx und wird in Claude (Web, Desktop, Mobil) als
 **Custom Connector** eingebunden.
 
-- **Nur lesend.** Es werden ausschließlich lesende ESI-Scopes angefordert. Der Server kann nichts im
-  Spiel verändern (keine Wegpunkte, keine Fits, keine Mails).
+- **Fast nur lesend.** Alle angeforderten ESI-Scopes sind lesend – mit einer Ausnahme:
+  `set_waypoint` setzt auf Wunsch einen Autopilot-Wegpunkt im Spielclient. Fits speichern, Mails
+  senden oder Kontakte ändern kann der Server nicht.
 - **Nur für dich.** Zugriff auf `/mcp` nur mit Bearer-Token; nur freigegebene Charaktere
   (Allowlist).
 - **Ohne persönliche Daten im Repo.** Domain, Character-IDs, Schlüssel und Kontaktadresse stehen
@@ -57,6 +58,13 @@ aus `ALLOWED_CHARACTER_IDS`.
 | `get_market_prices` | Bester Kauf-/Verkaufspreis, Spread und Volumen an einem Hub oder in einer Region | „Was kosten Tritanium und Pyerite gerade in Jita?“ |
 | `get_route` | Route mit Sicherheitsstatus und Kills/Sprüngen der letzten Stunde | „Wie komme ich möglichst sicher von Dodixie nach Jita?“ |
 | `get_system_info` | Region, Sicherheitsstatus, NPC-Stationen, aktuelle Aktivität | „Ist in Tama gerade viel los?“ |
+| `get_capabilities` | Erteilte und fehlende Scopes je Charakter, welche Tools nutzbar sind, Corp-Rollen | „Was darfst du bei meinem Charakter alles abfragen?“ |
+| `esi_get` | Generischer Lesezugriff auf jede lesende ESI-Route (Klone, Implantate, Industrie, Verträge, Killmails, Kalender, Corp-Daten …), IDs mit Namen aufgelöst | „Welche Industriejobs laufen gerade?“ |
+| `set_waypoint` | **Einzige ändernde Aktion:** setzt einen Autopilot-Wegpunkt (System, NPC-Station) im laufenden Spielclient | „Setz Jita als Ziel.“ |
+
+Vor dem Aufruf prüft jedes Charakter-Tool, ob der nötige Scope erteilt ist, und nennt sonst genau den
+fehlenden Scope. `get_capabilities` liefert Claude die vollständige Übersicht; Corp-Routen von
+`esi_get` brauchen zusätzlich eine passende Corporation-Rolle im Spiel (in NPC-Corps gibt es keine).
 
 Handelsknoten für `get_market_prices`: `jita`, `amarr`, `dodixie`, `rens`, `hek` (Standard aus
 `DEFAULT_HUB`). Jede Antwort enthält `as_of` und `cached_until`; stammen Daten aus einem älteren
@@ -75,7 +83,7 @@ nginx auf dem Host ── TLS (certbot) · Basic Auth für /auth/login und /auth
         │  http://127.0.0.1:8000
         ▼
 Docker-Container „eve-mcp“ (non-root, Read-only-Dateisystem)
-  ├─ /mcp       MCP-Server (Streamable HTTP), 15 Tools
+  ├─ /mcp       MCP-Server (Streamable HTTP), 18 Tools
   ├─ /auth/*    Login über EVE SSO, Statusseite
   ├─ /healthz   Healthcheck
   └─ /data      Volume: SQLite mit ESI-Cache, statischen Spieldaten, verschlüsselten Refresh-Tokens
@@ -105,7 +113,7 @@ Docker-Container „eve-mcp“ (non-root, Read-only-Dateisystem)
 | Tokens | Refresh-Tokens Fernet-verschlüsselt in SQLite, Access-Tokens nur im Speicher, nie in URLs |
 | Logs | keine Tokens, Secrets oder Authorization-Header; IPs gekürzt (IPv4 /24, IPv6 /48) |
 | Container | UID 10001, Read-only-Root-FS, nur `/data` beschreibbar, `no-new-privileges`, alle Capabilities entfernt, Port nur auf `127.0.0.1` |
-| ESI | ausschließlich lesende Scopes |
+| ESI | lesende Scopes plus `esi-ui.write_waypoint.v1` (nur Wegpunkte); `esi_get` erlaubt nur GET-Routen aus einer festen Liste und nur den eigenen Charakter |
 | Repo | öffentlich, ohne echte Werte; `.env` steht in `.gitignore`; Secret Scanning, Push Protection und Dependabot-Warnungen in den Repo-Einstellungen einschalten (siehe [Voraussetzungen](#voraussetzungen)) |
 | Updates | täglich automatisch, nur Commits mit grüner CI; Änderungen an `docker-compose.yml` oder `deploy/` nur nach manueller Freigabe; wöchentlicher Neubau mit aktuellem Basis-Image; Rollback bei fehlgeschlagenem Healthcheck |
 
@@ -149,32 +157,79 @@ Anwendung erstellen:
 
 - **Connection Type:** Authentication & API Access
 - **Callback URL:** `https://eve-mcp.example.com/auth/callback` (mit deiner Domain)
-- **Permissions (Scopes):** genau diese 19, alle nur lesend:
+- **Permissions (Scopes):** genau diese 62 (alle lesend außer `esi-ui.write_waypoint.v1`):
 
   ```text
   publicData
-  esi-skills.read_skills.v1
-  esi-skills.read_skillqueue.v1
+  esi-calendar.read_calendar_events.v1
   esi-location.read_location.v1
   esi-location.read_ship_type.v1
-  esi-location.read_online.v1
-  esi-assets.read_assets.v1
+  esi-skills.read_skills.v1
+  esi-skills.read_skillqueue.v1
   esi-wallet.read_character_wallet.v1
-  esi-markets.read_character_orders.v1
-  esi-fittings.read_fittings.v1
-  esi-characters.read_standings.v1
-  esi-characters.read_loyalty.v1
+  esi-wallet.read_corporation_wallet.v1
   esi-clones.read_clones.v1
-  esi-clones.read_implants.v1
-  esi-industry.read_character_jobs.v1
-  esi-industry.read_character_mining.v1
-  esi-contracts.read_character_contracts.v1
-  esi-killmails.read_killmails.v1
   esi-universe.read_structures.v1
+  esi-killmails.read_killmails.v1
+  esi-corporations.read_corporation_membership.v1
+  esi-assets.read_assets.v1
+  esi-fleets.read_fleet.v1
+  esi-ui.write_waypoint.v1
+  esi-fittings.read_fittings.v1
+  esi-corporations.read_structures.v1
+  esi-characters.read_loyalty.v1
+  esi-characters.read_medals.v1
+  esi-characters.read_standings.v1
+  esi-characters.read_agents_research.v1
+  esi-industry.read_character_jobs.v1
+  esi-markets.read_character_orders.v1
+  esi-characters.read_blueprints.v1
+  esi-characters.read_corporation_roles.v1
+  esi-location.read_online.v1
+  esi-contracts.read_character_contracts.v1
+  esi-clones.read_implants.v1
+  esi-characters.read_fatigue.v1
+  esi-killmails.read_corporation_killmails.v1
+  esi-corporations.track_members.v1
+  esi-wallet.read_corporation_wallets.v1
+  esi-characters.read_notifications.v1
+  esi-corporations.read_divisions.v1
+  esi-corporations.read_contacts.v1
+  esi-assets.read_corporation_assets.v1
+  esi-corporations.read_titles.v1
+  esi-corporations.read_blueprints.v1
+  esi-contracts.read_corporation_contracts.v1
+  esi-corporations.read_standings.v1
+  esi-corporations.read_starbases.v1
+  esi-industry.read_corporation_jobs.v1
+  esi-markets.read_corporation_orders.v1
+  esi-corporations.read_container_logs.v1
+  esi-industry.read_character_mining.v1
+  esi-industry.read_corporation_mining.v1
+  esi-planets.read_customs_offices.v1
+  esi-corporations.read_facilities.v1
+  esi-corporations.read_medals.v1
+  esi-characters.read_titles.v1
+  esi-alliances.read_contacts.v1
+  esi-characters.read_fw_stats.v1
+  esi-corporations.read_fw_stats.v1
+  esi-corporations.read_projects.v1
+  esi-corporations.read_freelance_jobs.v1
+  esi-characters.read_freelance_jobs.v1
+  esi-structures.read_corporation.v1
+  esi-structures.read_character.v1
+  esi-activities.read_character.v1
+  esi-access.read_lists.v1
+  esi.activity.char:read
+  esi.cosmetic.char:read
   ```
 
-Client ID und Secret Key notieren (Schritt 3). Einige Scopes nutzen erst die Tools aus Phase 2;
-sie werden schon jetzt angefordert, damit später kein erneuter Login nötig ist.
+Client ID und Secret Key notieren (Schritt 3).
+
+> **Wichtig:** Der Server fordert beim Login genau diese Liste an. Fehlt einer davon in der
+> EVE-Anwendung, lehnt EVE den Login ab. Zusätzliche Scopes in der Anwendung schaden nicht, werden
+> aber nicht angefordert. `esi-characters.write_contacts.v1` wird bewusst **nicht** angefordert
+> (Schreibrecht ohne Tool) und sollte in der Anwendung abgewählt werden.
 
 ### 2. Repository nach `/opt/eve-mcp` klonen
 
@@ -404,7 +459,11 @@ nächste Update wieder den neuesten grünen Stand.
 |---|---|
 | Claude meldet 401 / Connector verbindet nicht | Token im Connector ≠ `MCP_API_TOKEN` oder nicht als `Authorization: Bearer` gesendet. Test siehe unten. Nach Änderung der `.env`: `sudo docker compose up -d`. |
 | Tool meldet „Charakter … ist nicht angemeldet“ oder „Login für … ist ungültig“ | Refresh-Token ungültig (z. B. nach Passwortwechsel oder neuem `TOKEN_ENCRYPTION_KEY`). `/auth/status` zeigt das; `/auth/login` erneut aufrufen. |
-| `/auth/status` zeigt fehlende Scopes | Scopes in der EVE-Anwendung (Schritt 1) ergänzen, dann `/auth/login` erneut. |
+| `/auth/status` zeigt fehlende Scopes | Nach einem Update mit neuen Scopes oder bei geänderter EVE-Anwendung: Scopes in der Anwendung (Schritt 1) ergänzen, dann `/auth/login` erneut. |
+| EVE-Login bricht mit einem Fehler zu Scopes ab | Ein vom Server angeforderter Scope ist in der EVE-Anwendung nicht freigeschaltet. Liste aus Schritt 1 vergleichen. |
+| „… hat das Recht … nicht erteilt“ | Der Charakter hat den Scope beim letzten Login nicht erteilt; `/auth/login` erneut. |
+| „Kein Zugriff: dem Charakter fehlt die nötige Corporation-Rolle“ | Corp-Daten brauchen eine Rolle im Spiel (z. B. Director, Accountant). In NPC-Corps nicht möglich. |
+| `set_waypoint` ohne Wirkung | Der Charakter muss im Spielclient eingeloggt sein. |
 | „Charakter … ist nicht freigegeben“ | ID fehlt in `ALLOWED_CHARACTER_IDS`; eintragen und `sudo docker compose up -d`. |
 | „Statische Daten werden noch geladen …“ | Erster Start: Die SDE wird noch importiert. Nach etwa einer Minute erneut fragen; Fortschritt in `sudo docker compose logs eve-mcp`. |
 | Antworten mit `stale: true`, „ESI ist nicht erreichbar“ oder „Fehler 502/503/504“ | ESI-Downtime (täglich ca. 11:00 UTC, einige Minuten). Es werden zwischengespeicherte Daten geliefert, sonst eine klare Meldung. Später erneut versuchen. |
@@ -431,10 +490,12 @@ Eine JSON-Antwort mit `"result"` bedeutet: Token und nginx passen. Ohne Token mu
 
 - **Keine laufenden Agent-Missionen:** ESI stellt Missionsdaten nicht bereit; der Server kann sie
   daher nicht liefern.
-- **Nur lesend:** Wegpunkte setzen, Fits speichern oder Mails senden ist bewusst nicht möglich.
+- **Fast nur lesend:** Nur Wegpunkte lassen sich setzen; Fits speichern, Mails senden oder Kontakte
+  ändern ist bewusst nicht möglich.
+- **Corp-Daten** über `esi_get` nur mit passender Corporation-Rolle im Spiel.
 - **Ein Nutzer:** gedacht für dich und deine eigenen Charaktere, nicht als öffentlicher Dienst.
-- **Phase 2** (geplant): Fitting-Ressourcen, Skillpläne, Industrie, Mining, Verträge, Klone,
-  Killmails und ein generischer ESI-Zugriff. Die Scopes dafür werden bereits angefordert.
+- **Phase 2** (geplant): Fitting-Ressourcen, Skillpläne und eigene Tools für Industrie, Mining,
+  Verträge, Klone und Killmails. Bis dahin deckt `esi_get` diese Daten generisch ab.
 
 ---
 

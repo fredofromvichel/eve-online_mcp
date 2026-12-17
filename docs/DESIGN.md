@@ -80,4 +80,31 @@ Stationsnamen stehen nicht in der SDE; sie kommen weiter über ESI `/universe/na
 
 ## 9. Nicht-Ziele
 
-Wie SPEC §11, zusätzlich: kein Zero-Downtime-Deployment, kein eigenes Container-Registry-Setup.
+Wie SPEC §11 (außer Wegpunkten, siehe §10), zusätzlich: kein Zero-Downtime-Deployment, kein
+eigenes Container-Registry-Setup.
+
+## 10. Erweiterte Scopes und Wegpunkte (Entscheidung Betreiber, 2026-12-17)
+
+Ersetzt SPEC §4.2 (19 Scopes) und die Wegpunkte aus SPEC §11.
+
+- **Scopes:** alle lesenden Scopes, die der Betreiber in der EVE-Anwendung freigegeben hat, plus
+  `esi-ui.write_waypoint.v1` – zusammen 62, fest in `sso.SCOPES`. `esi-characters.write_contacts.v1`
+  wird bewusst nicht angefordert (Schreibrecht ohne Anwendungsfall). Der Scope
+  `esi-wallet.read_corporation_wallet.v1` (Einzahl) ist veraltet und wird von keiner Route genutzt;
+  er bleibt in der Liste, weil er in der Anwendung freigegeben ist.
+- **Rechte sichtbar machen:** `get_capabilities` meldet je Charakter erteilte und fehlende Scopes,
+  nutzbare Tools und Corporation-Rollen. Jedes Charakter-Tool prüft seinen Scope vorab
+  (`capabilities.TOOL_SCOPES`); die Server-Instructions verweisen darauf.
+- **Generischer Zugriff:** `esi_get` statt eigener Tools für Kalender, Blueprints, Industrie,
+  Klone, Verträge, Killmails und Corp-Daten. Die erlaubten Routen stammen aus der OpenAPI-Spec zum
+  Compatibility-Date (`scripts/make_esi_routes.py` → `src/eve_mcp/data/esi_routes.json`); bei einem
+  neuen Compatibility-Date wird die Tabelle neu erzeugt.
+- **Corp-Daten:** Die Corp-Scopes werden angefordert, eigene Corp-Tools gibt es nicht. Ohne
+  Corporation-Rolle im Spiel (NPC-Corp) liefert ESI 403; die Fehlermeldung nennt die Rolle als
+  Ursache.
+- **Wegpunkte:** `set_waypoint` (System oder NPC-Station) ist die einzige ändernde Aktion, als
+  nicht nur lesend gekennzeichnet; die Tool-Beschreibung verlangt einen ausdrücklichen Wunsch des
+  Nutzers.
+- **Folge für Betreiber:** Nach dem Update muss jeder Charakter sich einmal neu anmelden, damit die
+  neuen Scopes erteilt werden. Fehlt ein angeforderter Scope in der EVE-Anwendung, scheitert der
+  Login.

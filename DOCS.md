@@ -35,11 +35,12 @@ Ein Python-Prozess (uvicorn) mit einer Starlette-Anwendung. Sie bündelt drei Be
 | `esi.py` | ESI-Client: Header, Retries, Fehlerlimit, Paginierung, Stale-Fallback |
 | `sde.py` | Synchronisation und Abfrage der statischen Spieldaten (SDE) |
 | `crypto.py` | Fernet-Verschlüsselung der Refresh-Tokens |
+| `capabilities.py` | Scope-Bedarf je Tool (`TOOL_SCOPES`) und Routentabelle für `esi_get` (`data/esi_routes.json`, erzeugt von `scripts/make_esi_routes.py` aus der ESI-OpenAPI-Spec) |
 | `sso.py` | EVE SSO: Scopes, PKCE, Token-Tausch, JWT-Prüfung über JWKS, Widerruf |
 | `tokens.py` | Token-Speicher: verschlüsselte Refresh-Tokens, Access-Tokens im Speicher, Erneuerung |
 | `names.py` | Namensauflösung (ESI `/universe/names`, Strukturen, SDE) |
 | `eft.py`, `skills.py`, `security.py`, `hubs.py` | Fachlogik: EFT-Parser, SP-/Trainingszeit, Sicherheitsstatus, Handelsknoten |
-| `tools/` | Die 15 MCP-Tools und gemeinsame Hilfen (`common.py`: Antwort-Hülle, Charakterauswahl, Zeitbudget, Fehlerübersetzung) |
+| `tools/` | Die 18 MCP-Tools und gemeinsame Hilfen (`common.py`: Antwort-Hülle, Charakterauswahl, Zeitbudget, Fehlerübersetzung) |
 | `web.py` | Bearer- und Access-Log-Middleware, Auth- und Health-Routen |
 | `services.py`, `app.py` | Zusammenbau, Start/Stopp, Einstiegspunkt `eve-mcp` |
 
@@ -106,7 +107,7 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
 ### 1.4 Token-Lebenszyklus
 
 1. **Login:** `/auth/login` erzeugt `state` und PKCE-Verifier (S256), merkt sie sich 10 Minuten
-   (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 19 Scopes weiter.
+   (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 62 Scopes aus `sso.SCOPES` weiter.
 2. **Callback:** `state` wird einmalig eingelöst, der Code mit Client-ID/Secret (HTTP Basic) gegen
    Tokens getauscht. Das Access-Token (JWT) wird mit den JWKS von CCP geprüft: Signatur, Ablauf,
    `iss`, `aud` (Client-ID und `EVE Online`) und `sub = CHARACTER:EVE:<id>`.
@@ -126,7 +127,9 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
 
 ## 2. Tool-Referenz
 
-Alle Tools sind als nur lesend gekennzeichnet (`readOnlyHint`). `character` ist bei allen
+Alle Tools außer `set_waypoint` sind als nur lesend gekennzeichnet (`readOnlyHint`). Jedes
+Charakter-Tool prüft vor dem ESI-Aufruf, ob der Charakter die nötigen Scopes erteilt hat
+(`capabilities.TOOL_SCOPES`), und nennt sonst den fehlenden Scope. `character` ist bei allen
 Charakter-Tools optional: Name (ohne Groß-/Kleinschreibung) oder Character-ID; leer = erster
 Eintrag aus `ALLOWED_CHARACTER_IDS`. Item-, Schiffs- und Systemnamen sind englisch wie im Spiel.
 
@@ -167,6 +170,23 @@ werden konnte.
 | `get_route` | `origin`, `destination` (Pflicht), `mode` (`shortest`, `secure`, `insecure`) | `systems` (Name, Sicherheit, Region, Kills und Sprünge der letzten Stunde), `jumps`, `lowsec_systems`, `nullsec_systems`, `ship_kills_total`, `pod_kills_total`, `min_security` | ESI `/route`, `/universe/system_kills`, `/universe/system_jumps`; SDE |
 | `get_system_info` | `name` (Pflicht) | `system`, `constellation`, `region`, `security` (gerundet wie im Spiel), `security_raw`, `security_class`, `stations`, Kills und Sprünge | SDE; ESI `/universe/names`, Kills, Sprünge |
 
+### Rechte und generischer Zugriff
+
+| Tool | Parameter | Ausgabe (Auszug) | Quellen |
+|---|---|---|---|
+| `get_capabilities` | `character` (leer = alle freigegebenen) | `requested_scopes`, `write_access`; je Charakter `granted_scopes`, `missing_scopes`, `tools` (`available`, ggf. `missing_scopes`/`missing_optional_scopes`), `esi_get_routes` (Zahl nutzbarer Routen), `corporation_roles`, Hinweise | Token-Speicher; ESI `/characters/{id}/roles` |
+| `esi_get` | `path` (Pflicht), `character`, `params`, `limit` | `path`, `scope`, `data` (Rohdaten; Listen auf `limit` gekürzt mit `total_count`/`truncated`), `names` (ID → Name) | jede GET-Route aus `data/esi_routes.json`; SDE, `/universe/names` |
+| `set_waypoint` | `destination` (Pflicht), `character`, `clear_other_waypoints`, `add_to_beginning` | `destination`, `destination_id`, gesetzte Optionen | ESI `POST /ui/autopilot/waypoint`; SDE, `/universe/ids` |
+
+**Regeln von `esi_get`:** Nur Pfade aus der Routentabelle (173 GET-Routen der ESI-Spec zum
+Compatibility-Date). `{character_id}`, `{corporation_id}` und `{alliance_id}` werden für den
+gewählten Charakter ausgefüllt; eine fremde `character_id` wird abgelehnt. Die Parameter `token`
+und `datasource` sind verboten. Paginierte Routen ohne `page` werden komplett geholt (Zeitbudget
+5 s). Corp-Routen liefern ohne passende Corporation-Rolle ESI 403; die Meldung sagt das.
+
+**`set_waypoint`** ist die einzige schreibende Aktion (`readOnlyHint: false`,
+`destructiveHint: false`). Wirkung nur, wenn der Charakter im Spiel eingeloggt ist.
+
 Bei `get_market_prices` gilt im Hub-Modus nur die Hub-Station (z. B. Jita IV – Moon 4 – Caldari
 Navy Assembly Plant); mit `region` zählen alle Orders der Region. `region` hat Vorrang vor `hub`.
 
@@ -186,10 +206,10 @@ Navy Assembly Plant); mit `region` zählen alle Orders der Region. `region` hat 
 | Personenbezug durch IP-Adressen | IPs in App- und nginx-Logs gekürzt (IPv4 /24, IPv6 /48) |
 | Ausbruch aus dem Container | Non-root (UID 10001), Read-only-Root-FS, nur `/data` und tmpfs `/tmp` beschreibbar, `no-new-privileges`, alle Capabilities entfernt |
 | Direkter Zugriff am Proxy vorbei | Port nur auf `127.0.0.1`; Host-Prüfung des MCP-SDK (DNS-Rebinding-Schutz) |
-| Ungewollte Änderungen im Spiel | Nur lesende ESI-Scopes; einzige POSTs an ESI sind Abfragen (`/universe/ids`, `/universe/names`, `/route`, `/assets/names`) |
+| Ungewollte Änderungen im Spiel | Lesende Scopes plus `esi-ui.write_waypoint.v1`; einzige ändernde Aktion ist `set_waypoint` (als nicht nur lesend gekennzeichnet, Claude fragt je nach Einstellung nach). Übrige POSTs an ESI sind Abfragen (`/universe/ids`, `/universe/names`, `/route`, `/assets/names`). `write_contacts` wird nicht angefordert. `esi_get` kennt nur GET-Routen |
 | Verwundbare Abhängigkeiten oder Basis-Image | Dependabot (Python, Docker, Actions), täglicher Update-Lauf, wöchentlicher Neubau mit aktuellem Basis-Image, CI vor jedem Deploy |
 | Kompromittierter Update-Mechanismus | Kein Docker-Socket im Container; der Server baut selbst aus `main`, nur Fast-Forward, nur bei grüner CI; Rollback bei fehlgeschlagenem Healthcheck |
-| Schadcode über `main` (gekaperter GitHub-Account, manipulierte GitHub Action im Auto-Merge) | `update.sh` läuft als root: Änderungen an `docker-compose.yml` und `deploy/` werden nie automatisch übernommen, sondern brauchen `ALLOW_DEPLOY_CHANGES=1`. Übriger Code läuft nur im gehärteten Container (Zugriff auf die eigenen, nur lesenden EVE-Tokens bleibt möglich). GitHub-Account mit 2FA schützen. Offen: GitHub Actions sind per Versions-Tag statt Commit-SHA gepinnt |
+| Schadcode über `main` (gekaperter GitHub-Account, manipulierte GitHub Action im Auto-Merge) | `update.sh` läuft als root: Änderungen an `docker-compose.yml` und `deploy/` werden nie automatisch übernommen, sondern brauchen `ALLOW_DEPLOY_CHANGES=1`. Übriger Code läuft nur im gehärteten Container (Zugriff auf die eigenen EVE-Tokens bleibt möglich: lesend plus Wegpunkte). GitHub-Account mit 2FA schützen. Offen: GitHub Actions sind per Versions-Tag statt Commit-SHA gepinnt |
 | Secrets im öffentlichen Repo | `.env` in `.gitignore`, nur Platzhalter in `.env.example`, GitHub Secret Scanning mit Push Protection (in den Repo-Einstellungen einzuschalten, siehe README) |
 
 ### 3.2 SPEC §6 Punkt für Punkt
@@ -320,3 +340,6 @@ geprüft und die Tests (auch `-m live`) mit dem neuen Wert gelaufen sind.
 | Stationsnamen | – | weiter über ESI `/universe/names` | stehen nicht in der SDE |
 | Container-Image | optional über GHCR | Server baut selbst | Ein Server, keine zusätzliche Registry nötig ([DESIGN.md §5](docs/DESIGN.md#5-automatische-aktualisierung)) |
 | `get_market_prices` | Hub | zusätzlich Parameter `region` | Preise einer ganzen Region ohne Stationsfilter |
+| Scopes | 19 lesende (§4.2) | 62 inkl. `esi-ui.write_waypoint.v1` | Entscheidung Betreiber ([DESIGN.md §10](docs/DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
+| Wegpunkte | Nicht-Ziel (§11) | Tool `set_waypoint` | dito |
+| Generischer ESI-Zugriff | Phase 2 | `esi_get` schon jetzt | dito |

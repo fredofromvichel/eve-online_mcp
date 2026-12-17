@@ -59,7 +59,9 @@ def envelope(data: dict[str, Any], *results: EsiResult, hints: list[str] | None 
     return out
 
 
-async def resolve_character(services: Services, character: str | None) -> StoredCharacter:
+async def resolve_character(
+    services: Services, character: str | None, scopes: tuple[str, ...] = ()
+) -> StoredCharacter:
     allowed = services.settings.allowed_character_ids
     if not allowed:
         raise ToolError(
@@ -85,6 +87,12 @@ async def resolve_character(services: Services, character: str | None) -> Stored
         raise ToolError(f"Charakter {character_id} ist nicht angemeldet – {LOGIN_HINT}.")
     if found.status != "ok":
         raise ToolError(f"Login für {found.name} ist ungültig – {LOGIN_HINT}.")
+    lacking = [s for s in scopes if s not in found.scopes]
+    if lacking:
+        raise ToolError(
+            f"{found.name} hat das Recht {', '.join(lacking)} nicht erteilt. In der EVE-Anwendung "
+            f"(developers.eveonline.com) freigeben, dann {LOGIN_HINT}. Übersicht: Tool get_capabilities."
+        )
     return found
 
 
@@ -107,6 +115,11 @@ def tool_guard[**P, R](fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R
         except CharacterAuthError as exc:
             raise ToolError(str(exc)) from exc
         except EsiForbidden as exc:
+            if "role" in exc.message.lower():
+                raise ToolError(
+                    "Kein Zugriff: dem Charakter fehlt die nötige Corporation-Rolle "
+                    f"(ESI 403: {exc.message})."
+                ) from exc
             raise ToolError(
                 f"Kein Zugriff (ESI 403: {exc.message}). Fehlt ein Scope? "
                 f"Siehe /auth/status, ggf. {LOGIN_HINT}."

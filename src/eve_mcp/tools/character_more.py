@@ -12,6 +12,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
+from eve_mcp.capabilities import TOOL_SCOPES
 from eve_mcp.esi import EsiError
 from eve_mcp.names import LocationInfo
 from eve_mcp.security import display_security
@@ -83,7 +84,7 @@ async def _asset_names(
 async def get_assets(
     services: Services, character: str | None, name_contains: str | None, location: str | None, limit: int
 ) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_assets"][0])
     cid = char.character_id
     result = await services.esi.get_paged(
         f"/characters/{cid}/assets",
@@ -191,7 +192,7 @@ async def _location_names(
 
 
 async def get_wallet(services: Services, character: str | None, days: int, limit: int) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_wallet"][0])
     cid = char.character_id
     esi = services.esi
     balance, journal, transactions = await asyncio.gather(
@@ -267,7 +268,7 @@ async def get_wallet(services: Services, character: str | None, days: int, limit
 
 
 async def get_market_orders(services: Services, character: str | None, limit: int) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_market_orders"][0])
     cid = char.character_id
     result = await services.esi.get(f"/characters/{cid}/orders", character_id=cid)
     orders: list[dict[str, Any]] = result.data or []
@@ -312,7 +313,7 @@ async def get_market_orders(services: Services, character: str | None, limit: in
 
 
 async def get_standings(services: Services, character: str | None, limit: int) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_standings"][0])
     cid = char.character_id
     result = await services.esi.get(f"/characters/{cid}/standings", character_id=cid)
     standings: list[dict[str, Any]] = result.data or []
@@ -339,7 +340,7 @@ async def get_standings(services: Services, character: str | None, limit: int) -
 
 
 async def get_loyalty_points(services: Services, character: str | None) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_loyalty_points"][0])
     cid = char.character_id
     result = await services.esi.get(f"/characters/{cid}/loyalty/points", character_id=cid)
     entries: list[dict[str, Any]] = result.data or []
@@ -396,7 +397,7 @@ def fitting_to_eft(ship: str, name: str, items: list[tuple[str, str, int]]) -> s
 async def get_fittings(
     services: Services, character: str | None, name_contains: str | None, limit: int
 ) -> dict[str, Any]:
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["get_fittings"][0])
     cid = char.character_id
     result = await services.esi.get(f"/characters/{cid}/fittings", character_id=cid)
     fittings: list[dict[str, Any]] = result.data or []

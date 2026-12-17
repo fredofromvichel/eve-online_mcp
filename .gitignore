@@ -7,7 +7,7 @@
 secrets/
 
 # Laufzeitdaten
-data/
+/data/
 *.sqlite
 *.sqlite3
 *.db

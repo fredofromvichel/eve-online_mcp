@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from eve_mcp.capabilities import TOOL_SCOPES
 from eve_mcp.eft import EftParseError, parse_eft
 from eve_mcp.sde import SdeType
 from eve_mcp.services import Services
@@ -51,7 +52,7 @@ async def check_fit(services: Services, eft: str, character: str | None) -> dict
         fit = parse_eft(eft)
     except EftParseError as exc:
         raise ToolError(str(exc)) from exc
-    char = await resolve_character(services, character)
+    char = await resolve_character(services, character, TOOL_SCOPES["check_fit"][0])
     cid = char.character_id
     sde = services.sde
 

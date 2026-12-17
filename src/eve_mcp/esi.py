@@ -195,6 +195,10 @@ class EsiClient:
             self._cache.put(key, new_entry)
         return self._result(new_entry)
 
+    async def post_action(self, path: str, *, params: Mapping[str, Any], character_id: int) -> None:
+        """Einmalige Aktion im Spiel (z. B. Wegpunkt setzen): kein Cache, Antwort ohne Inhalt."""
+        await self._send("POST", path, params=params, character_id=character_id)
+
     # ------------------------------------------------------------------ internals
 
     def _key(self, method: str, path: str, params: Mapping[str, Any] | None, character_id: int | None) -> str:

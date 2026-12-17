@@ -19,10 +19,14 @@ from eve_mcp.tools import register_tools
 from eve_mcp.web import AccessLogMiddleware, BearerAuthMiddleware, LoginStateStore, auth_routes, healthz
 
 INSTRUCTIONS = (
-    "Nur lesender Zugriff auf EVE-Online-Daten der freigegebenen Charaktere (ESI) und auf statische "
-    "Spieldaten (SDE). Antworten enthalten `as_of` und `cached_until`; Daten können bis zu dieser Zeit "
-    "zwischengespeichert sein. Spielbegriffe (Item-, Skill-, Systemnamen) sind englisch. Ohne Angabe "
-    "von `character` wird der erste freigegebene Charakter verwendet."
+    "Lesender Zugriff auf EVE-Online-Daten der freigegebenen Charaktere (ESI) und auf statische "
+    "Spieldaten (SDE). Einzige verändernde Aktion: `set_waypoint` (Autopilot-Wegpunkt), nur auf "
+    "ausdrücklichen Wunsch. Welche Rechte (Scopes) je Charakter erteilt sind und welche Tools damit "
+    "funktionieren, zeigt `get_capabilities`; für Daten ohne eigenes Tool (Kalender, Blueprints, "
+    "Kontrakte, Industrie, Klone, Killmails, Flotte, Corporation …) gibt es `esi_get`. Antworten "
+    "enthalten `as_of` und `cached_until`; Daten können bis dahin zwischengespeichert sein. "
+    "Spielbegriffe (Item-, Skill-, Systemnamen) sind englisch. Ohne Angabe von `character` wird der "
+    "erste freigegebene Charakter verwendet."
 )
 
 
