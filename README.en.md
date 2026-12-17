@@ -31,8 +31,9 @@ nginx and is added to Claude (web, desktop, mobile) as a **custom connector**.
 6. [Updates and rollback](#updates-and-rollback)
 7. [Troubleshooting](#troubleshooting)
 8. [Limitations](#limitations)
-9. [Development](#development)
-10. [License](#license)
+9. [Other AI clients](#other-ai-clients)
+10. [Development](#development)
+11. [License](#license)
 
 ---
 
@@ -497,6 +498,39 @@ A JSON answer containing `"result"` means token and nginx are fine. Without a to
 - **Single user:** meant for you and your own characters, not as a public service.
 - **Phase 2** (planned): fitting resources, skill plans and dedicated tools for industry, mining,
   contracts, clones and killmails. Until then `esi_get` covers this data generically.
+
+---
+
+## Other AI clients
+
+The server speaks standard MCP (Streamable HTTP) and is not tied to Claude; code, tool descriptions
+and server instructions do not mention Claude. The bottleneck is authentication: the server only
+knows a fixed bearer token in the `Authorization` header, no OAuth.
+
+| Client | Status (December 2026, untested) | What may need to be added |
+|---|---|---|
+| GitHub Copilot in VS Code | usable: in `mcp.json`, type `http` with `"headers": {"Authorization": "Bearer ${input:eve-token}"}` | – |
+| OpenAI Codex CLI, OpenAI API (Responses API, tool type `mcp`) | usable, both can send a bearer token | – |
+| ChatGPT (web/app, developer mode) | uncertain; custom connectors usually require OAuth | OAuth 2.1 according to the [MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization) (own authorization server or an OAuth proxy in front) |
+| GitHub Copilot in JetBrains | not at the moment: the plugin ignores custom headers | OAuth as for ChatGPT |
+| Microsoft Copilot (app) | no, custom MCP servers are not possible | – |
+
+When using other clients, also keep in mind:
+
+- **One token for all clients:** every client stores `MCP_API_TOKEN`. For separate tokens that can
+  be revoked individually, extend the check in `BearerAuthMiddleware` (`src/eve_mcp/web.py`) and
+  the configuration (`src/eve_mcp/config.py`).
+- **IP restriction in nginx:** the optional block in `deploy/nginx/eve-mcp.conf.example` only
+  admits Claude; for other providers add their IP ranges or leave the block out.
+- **Origin check:** `allowed_origins` in `src/eve_mcp/app.py` only allows your own domain. Clients
+  that connect directly from a browser with a different `Origin` are rejected; add them there.
+  Server-side clients (the usual case) are not affected.
+- **Language:** tool descriptions, server instructions and messages are German. Common models
+  handle this fine; for another language, translate the docstrings in `src/eve_mcp/tools/` and
+  `INSTRUCTIONS` in `src/eve_mcp/app.py`.
+- **One server per person:** the server is meant for one operator and their characters. Anyone who
+  wants to use it clones the repository and runs their own instance with their own EVE
+  application.
 
 ---
 

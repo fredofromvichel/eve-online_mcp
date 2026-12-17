@@ -31,8 +31,9 @@ eigenen Debian-Server hinter nginx und wird in Claude (Web, Desktop, Mobil) als
 6. [Updates und Rollback](#updates-und-rollback)
 7. [Fehlerbehebung](#fehlerbehebung)
 8. [Grenzen](#grenzen)
-9. [Entwicklung](#entwicklung)
-10. [Lizenz](#lizenz)
+9. [Andere KI-Clients](#andere-ki-clients)
+10. [Entwicklung](#entwicklung)
+11. [Lizenz](#lizenz)
 
 ---
 
@@ -497,6 +498,38 @@ Eine JSON-Antwort mit `"result"` bedeutet: Token und nginx passen. Ohne Token mu
 - **Ein Nutzer:** gedacht für dich und deine eigenen Charaktere, nicht als öffentlicher Dienst.
 - **Phase 2** (geplant): Fitting-Ressourcen, Skillpläne und eigene Tools für Industrie, Mining,
   Verträge, Klone und Killmails. Bis dahin deckt `esi_get` diese Daten generisch ab.
+
+---
+
+## Andere KI-Clients
+
+Der Server spricht Standard-MCP (Streamable HTTP) und ist nicht an Claude gebunden; Code, Tool-
+Beschreibungen und Server-Instructions nennen Claude nicht. Engpass ist die Anmeldung: Der Server
+kennt nur einen festen Bearer-Token im Header `Authorization`, kein OAuth.
+
+| Client | Stand (Dezember 2026, ungetestet) | Was ggf. zu ergänzen ist |
+|---|---|---|
+| GitHub Copilot in VS Code | nutzbar: in `mcp.json` Typ `http` mit `"headers": {"Authorization": "Bearer ${input:eve-token}"}` | – |
+| OpenAI Codex CLI, OpenAI API (Responses API, Tool-Typ `mcp`) | nutzbar, beide können einen Bearer-Token senden | – |
+| ChatGPT (Web/App, Entwicklermodus) | unsicher; Custom Connectors setzen in der Regel OAuth voraus | OAuth 2.1 nach der [MCP-Autorisierungsspezifikation](https://modelcontextprotocol.io/specification/latest/basic/authorization) (eigener Autorisierungsserver oder vorgeschalteter OAuth-Proxy) |
+| GitHub Copilot in JetBrains | derzeit nicht: das Plugin ignoriert eigene Header | OAuth wie bei ChatGPT |
+| Microsoft Copilot (App) | nein, keine eigenen MCP-Server möglich | – |
+
+Beim Einsatz mit anderen Clients außerdem beachten:
+
+- **Ein Token für alle Clients:** Jeder Client speichert `MCP_API_TOKEN`. Für getrennte, einzeln
+  widerrufbare Tokens die Prüfung in `BearerAuthMiddleware` (`src/eve_mcp/web.py`) und die
+  Konfiguration (`src/eve_mcp/config.py`) erweitern.
+- **IP-Beschränkung in nginx:** Der optionale Block in `deploy/nginx/eve-mcp.conf.example` lässt nur
+  Claude zu; für andere Anbieter deren IP-Bereiche eintragen oder den Block weglassen.
+- **Origin-Prüfung:** `allowed_origins` in `src/eve_mcp/app.py` erlaubt nur die eigene Domain.
+  Clients, die direkt aus dem Browser mit fremdem `Origin` zugreifen, werden abgelehnt; dort
+  ergänzen. Serverseitige Clients (die übliche Variante) sind nicht betroffen.
+- **Sprache:** Tool-Beschreibungen, Server-Instructions und Meldungen sind deutsch. Gängige Modelle
+  kommen damit zurecht; für eine andere Sprache die Docstrings in `src/eve_mcp/tools/` und
+  `INSTRUCTIONS` in `src/eve_mcp/app.py` übersetzen.
+- **Ein Server pro Person:** Der Server ist für einen Betreiber und dessen Charaktere gedacht. Wer
+  ihn nutzen möchte, klont das Repository und betreibt eine eigene Instanz mit eigener EVE-Anwendung.
 
 ---
 

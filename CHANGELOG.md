@@ -15,6 +15,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 - Tool `set_waypoint`: setzt einen Autopilot-Wegpunkt (einzige ändernde Aktion).
 - Englische README (`README.en.md`); ein Test hält die Scope-Listen beider READMEs mit dem Code
   synchron.
+- README-Abschnitt „Andere KI-Clients“ (ChatGPT, Copilot, Codex) mit nötigen Ergänzungen.
 - Jedes Charakter-Tool prüft vorab, ob der nötige Scope erteilt ist, und nennt ihn sonst.
 
 ### Geändert
