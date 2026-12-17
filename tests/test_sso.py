@@ -39,7 +39,11 @@ def token_response(access: str, refresh: str = "rt-1") -> httpx.Response:
 def test_scopes_match_operator_decision() -> None:
     """DESIGN §10: alle Lese-Rechte der EVE-App plus Wegpunkte; keine sonstigen Schreibrechte."""
     assert SCOPES[0] == "publicData"
-    assert len(SCOPES) == len(set(SCOPES)) == 62
+    assert len(SCOPES) == len(set(SCOPES)) == 61
+    assert "esi-characters.read_contacts.v1" in SCOPES
+    # vom Betreiber in der EVE-App abgewählt (Einzahl veraltet, Mehrzahl ohne Corp-Rolle nutzlos)
+    assert "esi-wallet.read_corporation_wallet.v1" not in SCOPES
+    assert "esi-wallet.read_corporation_wallets.v1" not in SCOPES
     assert "esi-universe.read_structures.v1" in SCOPES
     assert "esi-corporations.read_projects.v1" in SCOPES
     assert "esi.cosmetic.char:read" in SCOPES

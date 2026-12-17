@@ -107,7 +107,7 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
 ### 1.4 Token-Lebenszyklus
 
 1. **Login:** `/auth/login` erzeugt `state` und PKCE-Verifier (S256), merkt sie sich 10 Minuten
-   (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 62 Scopes aus `sso.SCOPES` weiter.
+   (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 61 Scopes aus `sso.SCOPES` weiter.
 2. **Callback:** `state` wird einmalig eingelöst, der Code mit Client-ID/Secret (HTTP Basic) gegen
    Tokens getauscht. Das Access-Token (JWT) wird mit den JWKS von CCP geprüft: Signatur, Ablauf,
    `iss`, `aud` (Client-ID und `EVE Online`) und `sub = CHARACTER:EVE:<id>`.
@@ -340,6 +340,6 @@ geprüft und die Tests (auch `-m live`) mit dem neuen Wert gelaufen sind.
 | Stationsnamen | – | weiter über ESI `/universe/names` | stehen nicht in der SDE |
 | Container-Image | optional über GHCR | Server baut selbst | Ein Server, keine zusätzliche Registry nötig ([DESIGN.md §5](docs/DESIGN.md#5-automatische-aktualisierung)) |
 | `get_market_prices` | Hub | zusätzlich Parameter `region` | Preise einer ganzen Region ohne Stationsfilter |
-| Scopes | 19 lesende (§4.2) | 62 inkl. `esi-ui.write_waypoint.v1` | Entscheidung Betreiber ([DESIGN.md §10](docs/DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
+| Scopes | 19 lesende (§4.2) | 61 inkl. `esi-ui.write_waypoint.v1` | Entscheidung Betreiber ([DESIGN.md §10](docs/DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
 | Wegpunkte | Nicht-Ziel (§11) | Tool `set_waypoint` | dito |
 | Generischer ESI-Zugriff | Phase 2 | `esi_get` schon jetzt | dito |

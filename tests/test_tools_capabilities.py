@@ -29,8 +29,8 @@ def grant(svc: Services, scopes: tuple[str, ...]) -> None:
 
 def test_route_table_covers_requested_scopes() -> None:
     scoped = {r.scope for r in routes() if r.scope}
-    # publicData und das veraltete Einzahl-Recht für Corp-Wallets haben keine eigene GET-Route
-    exempt = {"publicData", WAYPOINT, "esi-wallet.read_corporation_wallet.v1"}
+    # publicData hat keine eigene GET-Route, der Wegpunkt-Scope nur eine POST-Route
+    exempt = {"publicData", WAYPOINT}
     assert [s for s in SCOPES if s not in scoped and s not in exempt] == []
 
 
@@ -144,11 +144,11 @@ async def test_esi_get_refuses_token_parameter(server: MCPServer) -> None:
 async def test_esi_get_corporation_route_forbidden_explains_roles(
     server: MCPServer, router: respx.MockRouter
 ) -> None:
-    router.get(f"{ESI}/corporations/{CORP_ID}/wallets").mock(
+    router.get(f"{ESI}/corporations/{CORP_ID}/divisions").mock(
         return_value=httpx.Response(403, json={"error": "Character does not have required role(s)"})
     )
     with pytest.raises(ToolError, match="Rolle"):
-        await server.call_tool("esi_get", {"path": f"/corporations/{CORP_ID}/wallets"})
+        await server.call_tool("esi_get", {"path": f"/corporations/{CORP_ID}/divisions"})
 
 
 # ---------------------------------------------------------------- set_waypoint

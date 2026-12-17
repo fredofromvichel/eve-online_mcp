@@ -17,8 +17,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ### Geändert
 
-- Angeforderte Scopes von 19 auf 62 erweitert (alle in der EVE-Anwendung freigegebenen lesenden
-  Scopes plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
+- Angeforderte Scopes von 19 auf 61 erweitert (alle in der EVE-Anwendung freigegebenen lesenden
+  Scopes inkl. Kontakte, ohne Corp-Wallets, plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
   (`/auth/login`); fehlt einer der Scopes in der EVE-Anwendung, scheitert der Login.
 - Verständliche Fehlermeldung bei ESI 403 wegen fehlender Corporation-Rolle.
 

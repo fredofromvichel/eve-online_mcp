@@ -88,10 +88,11 @@ eigenes Container-Registry-Setup.
 Ersetzt SPEC §4.2 (19 Scopes) und die Wegpunkte aus SPEC §11.
 
 - **Scopes:** alle lesenden Scopes, die der Betreiber in der EVE-Anwendung freigegeben hat, plus
-  `esi-ui.write_waypoint.v1` – zusammen 62, fest in `sso.SCOPES`. `esi-characters.write_contacts.v1`
-  wird bewusst nicht angefordert (Schreibrecht ohne Anwendungsfall). Der Scope
-  `esi-wallet.read_corporation_wallet.v1` (Einzahl) ist veraltet und wird von keiner Route genutzt;
-  er bleibt in der Liste, weil er in der Anwendung freigegeben ist.
+  `esi-ui.write_waypoint.v1` – zusammen 61, fest in `sso.SCOPES`. `esi-characters.write_contacts.v1`
+  wird bewusst nicht angefordert (Schreibrecht ohne Anwendungsfall). Die Corp-Wallet-Scopes
+  (`esi-wallet.read_corporation_wallet.v1`, veraltet, und `…_wallets.v1`) hat der Betreiber
+  abgewählt; `esi-characters.read_contacts.v1` ist ergänzt. Die Liste muss exakt zur Anwendung
+  passen (Betreiberentscheidung: keine Toleranz, keine Konfiguration über `.env`).
 - **Rechte sichtbar machen:** `get_capabilities` meldet je Charakter erteilte und fehlende Scopes,
   nutzbare Tools und Corporation-Rollen. Jedes Charakter-Tool prüft seinen Scope vorab
   (`capabilities.TOOL_SCOPES`); die Server-Instructions verweisen darauf.
