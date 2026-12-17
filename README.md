@@ -264,7 +264,7 @@ Dann `sudo nano .env` und ausfüllen:
 | `PUBLIC_BASE_URL` | `https://` + deine Subdomain, ohne Slash am Ende |
 | `MCP_API_TOKEN` | Ausgabe des ersten Befehls; auch im Passwortmanager speichern (Schritt 9) |
 | `EVE_CLIENT_ID`, `EVE_CLIENT_SECRET` | aus Schritt 1 |
-| `EVE_CALLBACK_URL` | auf deine Domain anpassen oder die Zeile löschen (Standard: `PUBLIC_BASE_URL` + `/auth/callback`) |
+| `EVE_CALLBACK_URL` | leer lassen (Standard: `PUBLIC_BASE_URL` + `/auth/callback`); muss exakt der Callback URL der EVE-Anwendung entsprechen |
 | `ALLOWED_CHARACTER_IDS` | vorerst leer lassen, siehe Schritt 7 |
 | `TOKEN_ENCRYPTION_KEY` | Ausgabe des zweiten Befehls; geht er verloren, ist nur ein neuer Login nötig |
 | `ESI_USER_AGENT_CONTACT` | deine Kontakt-E-Mail (geht im User-Agent an CCP) |
