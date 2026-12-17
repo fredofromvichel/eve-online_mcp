@@ -25,6 +25,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
   Scopes inkl. Kontakte, ohne Corp-Wallets, plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
   (`/auth/login`); fehlt einer der Scopes in der EVE-Anwendung, scheitert der Login.
 - Verständliche Fehlermeldung bei ESI 403 wegen fehlender Corporation-Rolle.
+- `docs/SPEC.md` auf Version 1.1 fortgeschrieben (Scopes, Wegpunkte, SDE, `esi_get`,
+  `get_capabilities`, Betrieb).
 - Hersteller in der Doku: Fenris Creations (bis Mai 2026 CCP Games), Markenhinweis aktualisiert.
 
 ### Behoben

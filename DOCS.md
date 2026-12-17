@@ -334,12 +334,14 @@ geprüft und die Tests (auch `-m live`) mit dem neuen Wert gelaufen sind.
 
 ## 5. Abweichungen von der Spec
 
-| Thema | SPEC | Umsetzung | Begründung |
+Gegenüber SPEC v1.0 (16.12.2026). Alle Punkte sind in [SPEC v1.1](docs/SPEC.md) übernommen; die
+Tabelle bleibt als Nachweis, was sich warum geändert hat.
+
+| Thema | SPEC v1.0 | Umsetzung | Begründung |
 |---|---|---|---|
 | Statische Spieldaten | ESI `/universe/*`, `/dogma/*` | Lokale Kopie der SDE von `sde.evetech.net` in SQLite | Fenris Creations hat die statischen `/universe`-Routen mit dem Compatibility-Date `2026-11-19` entfernt; Details in [DESIGN.md §8](docs/DESIGN.md#8-statische-spieldaten-sde-api-statt-esi-universe-abweichung-von-spec) |
 | Stationsnamen | – | weiter über ESI `/universe/names` | stehen nicht in der SDE |
 | Container-Image | optional über GHCR | Server baut selbst | Ein Server, keine zusätzliche Registry nötig ([DESIGN.md §5](docs/DESIGN.md#5-automatische-aktualisierung)) |
-| `get_market_prices` | Hub | zusätzlich Parameter `region` | Preise einer ganzen Region ohne Stationsfilter |
 | Scopes | 19 lesende (§4.2) | 61 inkl. `esi-ui.write_waypoint.v1` | Entscheidung Betreiber ([DESIGN.md §10](docs/DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
 | Wegpunkte | Nicht-Ziel (§11) | Tool `set_waypoint` | dito |
 | Generischer ESI-Zugriff | Phase 2 | `esi_get` schon jetzt | dito |

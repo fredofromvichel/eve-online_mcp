@@ -85,7 +85,7 @@ eigenes Container-Registry-Setup.
 
 ## 10. Erweiterte Scopes und Wegpunkte (Entscheidung Betreiber, 2026-12-17)
 
-Ersetzt SPEC §4.2 (19 Scopes) und die Wegpunkte aus SPEC §11.
+Ersetzt SPEC v1.0 §4.2 (19 Scopes) und die Wegpunkte aus SPEC v1.0 §11; in SPEC v1.1 übernommen.
 
 - **Scopes:** alle lesenden Scopes, die der Betreiber in der EVE-Anwendung freigegeben hat, plus
   `esi-ui.write_waypoint.v1` – zusammen 61, fest in `sso.SCOPES`. `esi-characters.write_contacts.v1`

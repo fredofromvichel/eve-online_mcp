@@ -1,12 +1,22 @@
 # EVE-MCP – Anforderungen (SPEC)
 
-Stand: 16.12.2026 · Version 1.0 · Status: freigegeben zur Umsetzung
+Stand: 17.12.2026 · Version 1.1 · Status: umgesetzt (Phase 1), fortgeschrieben
 
-> Ergänzungen und Abweichungen (u. a. statische Daten über die SDE-API statt ESI-`/universe`): siehe [`DESIGN.md`](DESIGN.md).
+> Begründungen und verworfene Alternativen: [`DESIGN.md`](DESIGN.md).
+
+**Änderungen gegenüber Version 1.0 (16.12.2026)**
+
+| Abschnitt | Änderung | Grund |
+|---|---|---|
+| §1, §2, §5, §11 | Einzige schreibende Aktion: Autopilot-Wegpunkt (`set_waypoint`) | Entscheidung Betreiber ([DESIGN §10](DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
+| §4.1, §4.2 | 61 statt 19 Scopes; Liste muss exakt zur EVE-Anwendung passen | dito |
+| §4.3, §5.1 | Statische Daten aus der SDE-API statt ESI `/universe`, `/dogma` | Routen mit Compatibility-Date `2026-11-19` entfernt ([DESIGN §8](DESIGN.md#8-statische-spieldaten-sde-api-statt-esi-universe-abweichung-von-spec)) |
+| §5.1, §5.2 | `get_capabilities` neu; `esi_get` aus Phase 2 vorgezogen | DESIGN §10 |
+| §2, §7, §9 | MCP SDK 2.x statt FastMCP; `HOST_PORT`; Server baut das Image selbst, kein GHCR | Umsetzung ([DESIGN §5](DESIGN.md#5-automatische-aktualisierung)) |
 
 ## 1. Ziel
 
-Ein selbst gehosteter, **read-only** MCP-Server, über den Claude (Web, Desktop, Mobile) jederzeit die Daten der eigenen EVE-Online-Charaktere und öffentliche Spieldaten abrufen kann – auch unterwegs, ohne laufenden EVE-Client und ohne Pyfa.
+Ein selbst gehosteter, **lesender** MCP-Server (einzige Ausnahme: Autopilot-Wegpunkt setzen), über den Claude (Web, Desktop, Mobile) jederzeit die Daten der eigenen EVE-Online-Charaktere und öffentliche Spieldaten abrufen kann – auch unterwegs, ohne laufenden EVE-Client und ohne Pyfa.
 
 Hauptanwendungsfälle:
 - Fits prüfen: „Kann ich diesen EFT-Fit fliegen? Welche Skills fehlen, wie lange dauert das Training?“
@@ -17,11 +27,11 @@ Hauptanwendungsfälle:
 
 | Thema | Entscheidung |
 |---|---|
-| Zugriff | Nur lesen. Keine schreibenden ESI-Scopes, keine Aktionen im Spiel. |
+| Zugriff | Lesen. Einziger schreibender ESI-Scope ist `esi-ui.write_waypoint.v1` für das Tool `set_waypoint`; keine weiteren Aktionen im Spiel. |
 | Nutzer | Ein Betreiber, ein oder mehrere eigene Charaktere per Allowlist (`ALLOWED_CHARACTER_IDS`). |
 | Claude ↔ Server | Remote MCP, Transport **Streamable HTTP**, Auth per **statischem Bearer-Token im Header** (`Authorization: Bearer <MCP_API_TOKEN>`), den der Betreiber beim Anlegen des Custom Connectors in Claude einmal einträgt. Kein OAuth zwischen Claude und Server (unnötig für einen Nutzer). |
 | Server ↔ EVE | EVE-SSO (OAuth 2.0 Authorization Code + PKCE), einmaliger Login im Browser über eine Setup-Seite. Der Server speichert den Refresh-Token verschlüsselt und erneuert Access-Tokens selbst. |
-| Stack | Python 3.12+, offizielles MCP Python SDK (`mcp`, FastMCP), Starlette/FastAPI für Setup-Routen, `httpx` (async), Pydantic Settings, SQLite. |
+| Stack | Python 3.12+ (Image: 3.13), offizielles MCP Python SDK 2.x (`mcp`, `MCPServer`), Starlette für Setup-Routen, `httpx` (async), Pydantic Settings, SQLite. |
 | Betrieb | Docker (Compose) auf einem Linux-Server hinter nginx (Reverse Proxy, TLS). Öffentliche Basis-URL aus `PUBLIC_BASE_URL`. |
 | Repo | GitHub. Keine personenbezogenen oder schützenswerten Daten im Repo – alles Instanzspezifische kommt aus `.env`. Doku: `README.md`, `DOCS.md`, `CHANGELOG.md`, `.env.example`. |
 
@@ -48,34 +58,20 @@ Claude ──HTTPS + Bearer──► nginx (TLS) ──► container eve-mcp :80
 - PKCE `S256` und `state` sind Pflicht.
 - Access-Token ist ein JWT: Signatur gegen JWKS prüfen, `iss` (login.eveonline.com), `aud` (enthält Client-ID und „EVE Online“), `exp` prüfen. Character-ID aus `sub` (`CHARACTER:EVE:<id>`), Name aus `name`.
 - Beim Refresh immer den **neu gelieferten Refresh-Token** speichern (falls rotiert).
-- App-Registrierung auf developers.eveonline.com: Callback `${PUBLIC_BASE_URL}/auth/callback`, nur die Scopes aus 4.2.
+- App-Registrierung auf developers.eveonline.com: Callback `${PUBLIC_BASE_URL}/auth/callback`, genau die Scopes aus 4.2. EVE-SSO lehnt den Login ab, wenn ein angeforderter Scope in der Anwendung fehlt.
 
-### 4.2 Scopes (nur lesend)
-```
-publicData
-esi-skills.read_skills.v1
-esi-skills.read_skillqueue.v1
-esi-location.read_location.v1
-esi-location.read_ship_type.v1
-esi-location.read_online.v1
-esi-assets.read_assets.v1
-esi-wallet.read_character_wallet.v1
-esi-markets.read_character_orders.v1
-esi-fittings.read_fittings.v1
-esi-characters.read_standings.v1
-esi-characters.read_loyalty.v1
-esi-clones.read_clones.v1
-esi-clones.read_implants.v1
-esi-industry.read_character_jobs.v1
-esi-industry.read_character_mining.v1
-esi-contracts.read_character_contracts.v1
-esi-killmails.read_killmails.v1
-esi-universe.read_structures.v1
-```
-Scope-Liste zentral in einer Konstante. Beim Start prüfen, ob der gespeicherte Token alle Scopes hat; fehlende in `/auth/status` anzeigen.
+### 4.2 Scopes
+61 Scopes, zentral in der Konstante `SCOPES` (`src/eve_mcp/sso.py`); die vollständige Liste steht in der README (Schritt 1, ein Test hält beide synchron). Umfang:
+- alle lesenden Charakter-Scopes, die die EVE-Anwendung des Betreibers freigibt (u. a. Skills, Standort, Assets, Wallet, Kontakte, Klone, Industrie, Verträge, Killmails, Kalender, Benachrichtigungen, Flotte, Fittings),
+- lesende Corporation- und Allianz-Scopes (nur mit passender Corporation-Rolle im Spiel nutzbar; ohne Corp-Wallets),
+- `esi-ui.write_waypoint.v1` als einziger schreibender Scope,
+- nicht angefordert: `esi-characters.write_contacts.v1` und alle übrigen schreibenden Scopes.
+
+Beim Start prüfen, ob der gespeicherte Token alle Scopes hat; fehlende in `/auth/status` anzeigen. Jedes Charakter-Tool prüft vor dem ESI-Aufruf seinen Scope und nennt einen fehlenden Scope in der Fehlermeldung.
 
 ### 4.3 ESI
 - Basis `https://esi.evetech.net`, Routen ohne Versionspräfix, Header `X-Compatibility-Date: <fester Wert aus Config>`.
+- Statische Spieldaten (Typen, Gruppen, Kategorien, Dogma, Systeme, Regionen, Stationen) kommen nicht aus ESI, sondern aus der SDE-API `https://sde.evetech.net/tranquility/latest/` als lokale Kopie in SQLite. Auf ESI bleiben u. a. `/universe/ids`, `/universe/names`, `/universe/structures`, `system_kills`, `system_jumps`, `/dogma/attributes`.
 - Pflicht-Header `User-Agent: eve-mcp/<version> (${ESI_USER_AGENT_CONTACT}; ${ESI_USER_AGENT_URL})`.
 - Caching: `Expires`/`ETag` respektieren (If-None-Match), Antworten in SQLite cachen, nie vor `Expires` erneut abfragen.
 - Limits: Rate-Limit- und Error-Limit-Header auswerten; bei 420/429 Backoff gemäß Header, bei 5xx max. 2 Retries mit Jitter.
@@ -84,7 +80,7 @@ Scope-Liste zentral in einer Konstante. Beim Start prüfen, ob der gespeicherte 
 
 ## 5. MCP-Tools
 
-Alle Tools: `readOnlyHint: true`, klare deutschsprachige Beschreibung, englische Spielbegriffe. Antworten kompaktes JSON mit **aufgelösten Namen** (Item-, System-, Stationsnamen statt nur IDs), Zeitstempel `as_of` und `cached_until`. Große Listen begrenzen (`limit`, Standard 50) und Summen mitliefern. Optionaler Parameter `character` (Name oder ID), Standard = erster Eintrag aus `ALLOWED_CHARACTER_IDS`.
+Alle Tools außer `set_waypoint`: `readOnlyHint: true`. Alle Tools: klare deutschsprachige Beschreibung, englische Spielbegriffe. Antworten kompaktes JSON mit **aufgelösten Namen** (Item-, System-, Stationsnamen statt nur IDs), Zeitstempel `as_of` und `cached_until`. Große Listen begrenzen (`limit`, Standard 50) und Summen mitliefern. Optionaler Parameter `character` (Name oder ID), Standard = erster Eintrag aus `ALLOWED_CHARACTER_IDS`.
 
 ### 5.1 MVP (Phase 1)
 
@@ -93,7 +89,7 @@ Alle Tools: `readOnlyHint: true`, klare deutschsprachige Beschreibung, englische
 | `character_overview` | Name, Corp/Allianz, Sec-Status, Standort (System + Sec + Station/Struktur), aktuelles Schiff, online, Wallet-Saldo, SP gesamt | characters, location, ship, online, wallet, skills |
 | `get_skills` | Trainierte Skills mit Stufe; Filter `name_contains`, `group` | skills |
 | `get_skill_queue` | Queue mit Endzeiten | skillqueue |
-| `check_fit` | **EFT-Text** einlesen → alle Module/Ladungen/Drohnen/Schiff auflösen → je Item die direkt benötigten Skills und Stufen ermitteln → mit Charakter-Skills vergleichen → fehlende Skills inkl. Voraussetzungskette und geschätzter Trainingszeit | skills, attributes, universe/types |
+| `check_fit` | **EFT-Text** einlesen → alle Module/Ladungen/Drohnen/Schiff auflösen → je Item die direkt benötigten Skills und Stufen ermitteln → mit Charakter-Skills vergleichen → fehlende Skills inkl. Voraussetzungskette und geschätzter Trainingszeit | skills, attributes; SDE |
 | `get_fittings` | In EVE gespeicherte Fits, Ausgabe auch als EFT | fittings |
 | `get_assets` | Assets mit Filter `name_contains`, `location`; gruppiert nach Standort | assets (+ assets/names) |
 | `get_wallet` | Saldo, Journal und Transaktionen der letzten `days` (Standard 7) | wallet |
@@ -101,18 +97,22 @@ Alle Tools: `readOnlyHint: true`, klare deutschsprachige Beschreibung, englische
 | `get_standings` | Fraktions-, Corp- und Agent-Standings | standings |
 | `get_loyalty_points` | LP je Corp | loyalty |
 | `resolve_names` | Namen ↔ IDs (Items, Systeme, Stationen, Charaktere) | universe/ids, universe/names |
-| `get_type_info` | Item/Schiff: Gruppe, Kategorie, Fitting-Werte (PG, CPU, Kalibrierung), Slots, wichtige Dogma-Attribute mit Klartextnamen, benötigte Skills | universe/types, dogma/attributes |
-| `get_market_prices` | Preise für 1–20 Items an Hub (`jita`, `dodixie`, `amarr`, `rens`, `hek`) oder Region: bester Buy/Sell, Volumen, Spread, Ø-Preis | markets/{region}/orders (Station gefiltert), markets/prices |
-| `get_route` | Route A→B (`shortest`/`secure`/`insecure`), je System Sec-Status, Kills und Jumps der letzten Stunde | route, universe/systems, universe/system_kills, universe/system_jumps |
-| `get_system_info` | System: Region, Sec, Stationen, Kills/Jumps letzte Stunde | universe/systems, system_kills, system_jumps |
+| `get_type_info` | Item/Schiff: Gruppe, Kategorie, Fitting-Werte (PG, CPU, Kalibrierung), Slots, wichtige Dogma-Attribute mit Klartextnamen, benötigte Skills | SDE |
+| `get_market_prices` | Preise für 1–20 Items an Hub (`jita`, `dodixie`, `amarr`, `rens`, `hek`) oder Region: bester Buy/Sell, Volumen, Spread, Ø-Preis | markets/{region}/orders (Station gefiltert), markets/prices; SDE |
+| `get_route` | Route A→B (`shortest`/`secure`/`insecure`), je System Sec-Status, Kills und Jumps der letzten Stunde | route, universe/system_kills, universe/system_jumps; SDE |
+| `get_system_info` | System: Region, Sec, Stationen, Kills/Jumps letzte Stunde | system_kills, system_jumps, universe/names; SDE |
+| `get_capabilities` | Je Charakter erteilte und fehlende Scopes, nutzbare Tools, Corporation-Rollen; für das Modell der Einstieg bei der Frage „was geht?“ | characters/{id}/roles; Token-Speicher |
+| `esi_get` | Generischer **GET** auf jede lesende ESI-Route aus einer Routentabelle (erzeugt aus der OpenAPI-Spec zum Compatibility-Date). Prüft den Scope vorab, ersetzt `{character_id}`, `{corporation_id}`, `{alliance_id}`, lehnt fremde Charaktere sowie die Parameter `token`/`datasource` ab, löst IDs in Namen auf | beliebig (nur GET) |
+| `set_waypoint` | **Einzige schreibende Aktion:** Autopilot-Wegpunkt auf System oder NPC-Station setzen (`clear_other_waypoints`, `add_to_beginning`). Nur auf ausdrücklichen Wunsch; wirkt nur bei eingeloggtem Spielclient | POST ui/autopilot/waypoint |
 
 ### 5.2 Phase 2
 | Tool | Zweck |
 |---|---|
 | `fit_resources` | Näherung PG/CPU/Kalibrierung eines EFT-Fits gegen Schiffswerte inkl. Fitting-Skills (PGM, CPU Mgmt, Weapon Upgrades, Advanced Weapon Upgrades, Rigging-Drawbacks). Ausdrücklich als Näherung kennzeichnen. |
 | `skill_plan` | Trainingsplan zu Zielskills inkl. Reihenfolge der Voraussetzungen und Zeit (Attribute + Implantate berücksichtigen) |
-| `get_industry_jobs`, `get_mining_ledger`, `get_contracts`, `get_clones_implants`, `get_killmails` | weitere Charakterdaten |
-| `esi_get` | Generischer **GET** auf eine Allowlist von ESI-Pfaden (Platzhalter `{character_id}` wird ersetzt). Keine anderen Methoden außer den POST-Lookups `universe/ids` und `universe/names`. |
+| `get_industry_jobs`, `get_mining_ledger`, `get_contracts`, `get_clones_implants`, `get_killmails` | aufbereitete Charakterdaten (Rohdaten schon jetzt über `esi_get`) |
+
+POST-Aufrufe an ESI bleiben auf die Lookups (`universe/ids`, `universe/names`, `route`, `assets/names`) und den Wegpunkt beschränkt.
 
 ### 5.3 Fachliche Regeln für `check_fit`
 - EFT-Format: Kopfzeile `[Ship, Name]`; Abschnitte durch Leerzeilen getrennt (Low, Mid, High, Rigs, Subsystems, Drohnen/Cargo); `Modul, Ladung`; `Item xN`; `[Empty … slot]` ignorieren; Suffix `/offline` ignorieren.
@@ -128,24 +128,26 @@ Alle Tools: `readOnlyHint: true`, klare deutschsprachige Beschreibung, englische
 - Niemals Tokens, Secrets oder Authorization-Header loggen. IPs in Logs anonymisieren (letztes Oktett/IPv6-Präfix), DSGVO-konform.
 - Kein Token in URLs oder Query-Strings.
 - Container: Non-root-User, Read-only-Root-FS, nur `/data` beschreibbar, `no-new-privileges`, keine Ports außer intern für nginx.
-- Secrets: `.env` in `.gitignore`, `.env.example` mit Platzhaltern. GitHub: Secret Scanning und Dependabot aktiv.
+- Secrets: `.env` in `.gitignore`, `.env.example` mit Platzhaltern. GitHub: Secret Scanning und Dependabot aktiv (Secret Scanning schaltet der Repo-Inhaber in den Einstellungen ein).
+- Schreibende Scopes nur `esi-ui.write_waypoint.v1`; `set_waypoint` ist als nicht nur lesend gekennzeichnet, damit der Client nachfragen kann.
 
 ## 7. Konfiguration (Env)
-Alle instanzspezifischen und schützenswerten Werte (Domain, Kontakt, Character-IDs, Secrets, Schlüssel) ausschließlich in `.env` bzw. Docker-Secrets. Im Repo liegt nur `.env.example` ohne echte Werte. Auch Beispiel- und Testdaten enthalten keine echten Character-IDs, Namen oder Domains.
+Alle instanzspezifischen und schützenswerten Werte (Domain, Kontakt, Character-IDs, Secrets, Schlüssel) ausschließlich in `.env`. Im Repo liegt nur `.env.example` ohne echte Werte. Auch Beispiel- und Testdaten enthalten keine echten Character-IDs, Namen oder Domains.
 ```
 MCP_API_TOKEN=
 EVE_CLIENT_ID=
 EVE_CLIENT_SECRET=
 PUBLIC_BASE_URL=                 # z. B. https://eve-mcp.example.com
-EVE_CALLBACK_URL=                # ${PUBLIC_BASE_URL}/auth/callback
+EVE_CALLBACK_URL=                # leer = ${PUBLIC_BASE_URL}/auth/callback
 ALLOWED_CHARACTER_IDS=
 TOKEN_ENCRYPTION_KEY=            # Fernet-Key
-ESI_COMPATIBILITY_DATE=          # fester Wert, bewusst aktualisieren
+ESI_COMPATIBILITY_DATE=2026-11-19 # fester Wert, bewusst aktualisieren (dann Routentabelle neu erzeugen)
 ESI_USER_AGENT_CONTACT=          # Kontakt-E-Mail des Betreibers
 ESI_USER_AGENT_URL=              # Repo- oder Projekt-URL
 DATA_DIR=/data
 LOG_LEVEL=INFO
 DEFAULT_HUB=jita                 # jita | dodixie | amarr | rens | hek
+HOST_PORT=8000                   # Port auf 127.0.0.1 für nginx
 ```
 
 ## 8. Betrieb
@@ -157,8 +159,8 @@ DEFAULT_HUB=jita                 # jita | dodixie | amarr | rens | hek
 ## 9. Qualität
 - `ruff` (Lint/Format), `mypy` (strict für Kernmodule), `pytest` mit `respx` (ESI/SSO gemockt).
 - Pflicht-Tests: EFT-Parser (inkl. Sonderfälle), Skill-Vergleich und Trainingszeit, Token-Refresh inkl. Rotation, 401 ohne/mit falschem Bearer, Allowlist-Ablehnung, Cache-Verhalten bei `Expires`/304, Paginierung.
-- GitHub Actions: Lint, Typecheck, Tests, Docker-Build bei jedem Push; Image optional nach GHCR.
-- Doku: `README.md` (Einrichtung in 10 Schritten), `DOCS.md` (Architektur, Tools, Sicherheitsmodell), `CHANGELOG.md` (Keep a Changelog, SemVer).
+- GitHub Actions: Lint, Typecheck, Tests, Docker-Build mit Smoke-Test bei jedem Push. Kein Registry-Upload: der Server baut das Image selbst aus `main`, nur bei grüner CI.
+- Doku: `README.md` und `README.en.md` (Einrichtung in 10 Schritten), `DOCS.md` (Architektur, Tools, Sicherheitsmodell), `CHANGELOG.md` (Keep a Changelog, SemVer).
 
 ## 10. Abnahmekriterien Phase 1
 1. Nach Deploy und einmaligem `/auth/login` zeigt `/auth/status` den Charakter mit allen Scopes.
@@ -170,4 +172,4 @@ DEFAULT_HUB=jita                 # jita | dodixie | amarr | rens | hek
 7. In Logs keine Tokens, keine vollständigen IPs.
 
 ## 11. Außerhalb des Umfangs
-Schreibende Scopes (Wegpunkte, Fits speichern, Mails), Multi-User, öffentliches Listing im Connector-Verzeichnis, Missionsdaten (nicht in ESI), Integration in andere eigene Tools (später möglich: gemeinsamer Token-Speicher).
+Schreibende Scopes außer Wegpunkten (Fits speichern, Mails, Kontakte), Multi-User, öffentliches Listing im Connector-Verzeichnis, Missionsdaten (nicht in ESI), Integration in andere eigene Tools (später möglich: gemeinsamer Token-Speicher).
