@@ -19,7 +19,7 @@ from eve_mcp.tools import register_tools
 from eve_mcp.web import AccessLogMiddleware, BearerAuthMiddleware, LoginStateStore, auth_routes, healthz
 
 INSTRUCTIONS = (
-    "Lesender Zugriff auf EVE-Online-Daten der freigegebenen Charaktere (ESI) und auf statische "
+    "Überwiegend lesender Zugriff auf EVE-Online-Daten der freigegebenen Charaktere (ESI) und auf statische "
     "Spieldaten (SDE). Aktionen im Spiel nur auf ausdrücklichen Wunsch des Nutzers: `set_waypoint` "
     "(Autopilot-Wegpunkt), `save_fitting`/`delete_fitting` (nur selbst angelegte Fittings) und "
     "`open_market_window`/`open_info_window`/`open_contract_window` (Fenster im Client; wirken nur bei "

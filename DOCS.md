@@ -320,9 +320,10 @@ Die Container-Logs sind auf 3 × 10 MB begrenzt.
 Wichtig ist vor allem die **`.env`** (Secrets, Schlüssel, Allowlist): getrennt und verschlüsselt
 sichern, z. B. im Passwortmanager.
 
-Das Volume `/data` enthält nur Cache, SDE-Kopie und verschlüsselte Refresh-Tokens. Geht es
-verloren, lädt der Server die SDE neu, und jeder Charakter muss sich einmal neu anmelden. Wer es
-trotzdem sichern möchte (bei gestopptem Container, damit SQLite konsistent ist):
+Das Volume `/data` enthält Cache, SDE-Kopie, verschlüsselte Refresh-Tokens und die Liste der über
+`save_fitting` angelegten Fittings. Geht es verloren, lädt der Server die SDE neu, jeder Charakter
+muss sich einmal neu anmelden, und früher angelegte Fittings lassen sich nur noch im Spiel löschen.
+Wer es trotzdem sichern möchte (bei gestopptem Container, damit SQLite konsistent ist):
 
 ```bash
 cd /opt/eve-mcp && sudo docker compose stop

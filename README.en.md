@@ -101,7 +101,7 @@ Docker container "eve-mcp" (non-root, read-only file system)
   ├─ /mcp       MCP server (Streamable HTTP), 23 tools
   ├─ /auth/*    login via EVE SSO, status page
   ├─ /healthz   health check
-  └─ /data      volume: SQLite with ESI cache, static game data, encrypted refresh tokens
+  └─ /data      volume: SQLite with ESI cache, game data, encrypted refresh tokens, own fitting IDs
         │
         ├──▶ ESI          esi.evetech.net      (character and live data)
         ├──▶ SDE          sde.evetech.net      (items, skills, systems; mirrored locally)

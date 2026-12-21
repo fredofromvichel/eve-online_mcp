@@ -22,7 +22,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
   Corporation-Rollen.
 - Tool `esi_get`: generischer Lesezugriff auf alle 173 GET-Routen der ESI-Spec mit Scope-Prüfung
   und Namensauflösung.
-- Tool `set_waypoint`: setzt einen Autopilot-Wegpunkt (einzige ändernde Aktion).
+- Tool `set_waypoint`: setzt einen Autopilot-Wegpunkt (erste ändernde Aktion).
 - Englische README (`README.en.md`); ein Test hält die Scope-Listen beider READMEs mit dem Code
   synchron.
 - README-Abschnitt „Andere KI-Clients“ (ChatGPT, Copilot, Codex) mit nötigen Ergänzungen.
@@ -30,15 +30,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ### Geändert
 
-- Angeforderte Scopes auf 63 erweitert: plus `esi-fittings.write_fittings.v1` und
-  `esi-ui.open_window.v1`. **Beide zuerst in der EVE-Anwendung freigeben, dann deployen, dann
-  jeden Charakter neu anmelden.**
 - SDE speichert die Dogma-Effekte je Typ; beim ersten Start nach dem Update wird `typeDogma`
   einmal neu importiert.
 - `docs/SPEC.md` auf Version 1.2 fortgeschrieben.
-- Angeforderte Scopes von 19 auf 61 erweitert (alle in der EVE-Anwendung freigegebenen lesenden
-  Scopes inkl. Kontakte, ohne Corp-Wallets, plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
-  (`/auth/login`); fehlt einer der Scopes in der EVE-Anwendung, scheitert der Login.
+- Angeforderte Scopes von 19 auf 63 erweitert: alle in der EVE-Anwendung freigegebenen lesenden
+  Scopes inkl. Kontakte, ohne Corp-Wallets, plus die schreibenden `esi-ui.write_waypoint.v1`,
+  `esi-ui.open_window.v1` und `esi-fittings.write_fittings.v1`. **Erst die Scopes in der
+  EVE-Anwendung freigeben, dann jeden Charakter neu anmelden** (`/auth/login`); fehlt einer dort,
+  scheitert der Login.
 - Verständliche Fehlermeldung bei ESI 403 wegen fehlender Corporation-Rolle.
 - `docs/SPEC.md` auf Version 1.1 fortgeschrieben (Scopes, Wegpunkte, SDE, `esi_get`,
   `get_capabilities`, Betrieb).

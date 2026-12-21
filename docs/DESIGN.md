@@ -4,7 +4,7 @@ Stand: 16.12.2026 · ergänzt [`SPEC.md`](SPEC.md) (die Spec bleibt maßgeblich,
 
 ## 1. Zweck
 
-Ein privat genutzter, read-only MCP-Server für EVE Online, betrieben auf einem einzelnen Debian-Server. Nutzer ist ausschließlich der Betreiber. Wichtig sind Sicherheit (keine Secrets im öffentlichen Repo, gehärteter Container, zeitnahe Sicherheits-Patches) und wenig Pflegeaufwand. Kurze Ausfälle (Sekunden) sind akzeptabel.
+Ein privat genutzter, überwiegend lesender MCP-Server (Aktionen im Spiel: §10, §11) für EVE Online, betrieben auf einem einzelnen Debian-Server. Nutzer ist ausschließlich der Betreiber. Wichtig sind Sicherheit (keine Secrets im öffentlichen Repo, gehärteter Container, zeitnahe Sicherheits-Patches) und wenig Pflegeaufwand. Kurze Ausfälle (Sekunden) sind akzeptabel.
 
 ## 2. Umfang und Reihenfolge
 
