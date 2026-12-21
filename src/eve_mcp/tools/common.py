@@ -17,6 +17,7 @@ from eve_mcp.esi import EsiError, EsiForbidden, EsiNotFound, EsiResult
 from eve_mcp.sde import SdeNotReady
 from eve_mcp.services import Services
 from eve_mcp.tokens import LOGIN_HINT, CharacterAuthError, StoredCharacter
+from eve_mcp.writes import WRITE_LIMIT_PER_MINUTE, WriteRateLimited
 
 log = logging.getLogger(__name__)
 
@@ -89,11 +90,46 @@ async def resolve_character(
         raise ToolError(f"Login für {found.name} ist ungültig – {LOGIN_HINT}.")
     lacking = [s for s in scopes if s not in found.scopes]
     if lacking:
-        raise ToolError(
+        raise coded_error(
+            "missing_scope",
             f"{found.name} hat das Recht {', '.join(lacking)} nicht erteilt. In der EVE-Anwendung "
-            f"(developers.eveonline.com) freigeben, dann {LOGIN_HINT}. Übersicht: Tool get_capabilities."
+            f"(developers.eveonline.com) freigeben, dann {LOGIN_HINT}. Übersicht: Tool get_capabilities.",
         )
     return found
+
+
+def coded_error(code: str, message: str) -> ToolError:
+    """Tool-Fehler mit maschinenlesbarem Code vorne, z. B. `missing_scope: …`."""
+    return ToolError(f"{code}: {message}")
+
+
+HINT_CLIENT_ONLINE = (
+    "Der Charakter muss im Spiel eingeloggt sein, sonst passiert nichts (ESI meldet trotzdem Erfolg)."
+)
+
+
+async def perform_write[T](
+    services: Services, char: StoredCharacter, tool: str, target: str, action: Callable[[], Awaitable[T]]
+) -> T:
+    """Rate-Limit je Charakter und Audit-Log (ohne Tokens) für jede Aktion, die ins Spiel wirkt."""
+    try:
+        services.writes.acquire(char.character_id)
+    except WriteRateLimited as exc:
+        log.warning(
+            "Schreibaktion %s abgelehnt (Limit): Charakter %d, Ziel %s", tool, char.character_id, target
+        )
+        raise coded_error(
+            "rate_limited",
+            f"Höchstens {WRITE_LIMIT_PER_MINUTE} Schreibaktionen pro Minute je Charakter; "
+            f"in {exc.retry_after:.0f} s erneut versuchen.",
+        ) from exc
+    try:
+        result = await action()
+    except Exception:
+        log.warning("Schreibaktion %s fehlgeschlagen: Charakter %d, Ziel %s", tool, char.character_id, target)
+        raise
+    log.info("Schreibaktion %s: Charakter %d (%s), Ziel %s", tool, char.character_id, char.name, target)
+    return result
 
 
 def tool_guard[**P, R](fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R]]:

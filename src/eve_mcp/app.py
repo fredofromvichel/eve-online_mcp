@@ -20,8 +20,11 @@ from eve_mcp.web import AccessLogMiddleware, BearerAuthMiddleware, LoginStateSto
 
 INSTRUCTIONS = (
     "Lesender Zugriff auf EVE-Online-Daten der freigegebenen Charaktere (ESI) und auf statische "
-    "Spieldaten (SDE). Einzige verändernde Aktion: `set_waypoint` (Autopilot-Wegpunkt), nur auf "
-    "ausdrücklichen Wunsch. Welche Rechte (Scopes) je Charakter erteilt sind und welche Tools damit "
+    "Spieldaten (SDE). Aktionen im Spiel nur auf ausdrücklichen Wunsch des Nutzers: `set_waypoint` "
+    "(Autopilot-Wegpunkt), `save_fitting`/`delete_fitting` (nur selbst angelegte Fittings) und "
+    "`open_market_window`/`open_info_window`/`open_contract_window` (Fenster im Client; wirken nur bei "
+    "eingeloggtem Charakter). Fehler beginnen mit einem Code wie `missing_scope:`. "
+    "Welche Rechte (Scopes) je Charakter erteilt sind und welche Tools damit "
     "funktionieren, zeigt `get_capabilities`; für Daten ohne eigenes Tool (Kalender, Blueprints, "
     "Kontrakte, Industrie, Klone, Killmails, Flotte, Corporation …) gibt es `esi_get`. Antworten "
     "enthalten `as_of` und `cached_until`; Daten können bis dahin zwischengespeichert sein. "

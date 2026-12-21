@@ -197,7 +197,23 @@ class EsiClient:
 
     async def post_action(self, path: str, *, params: Mapping[str, Any], character_id: int) -> None:
         """Einmalige Aktion im Spiel (z. B. Wegpunkt setzen): kein Cache, Antwort ohne Inhalt."""
-        await self._send("POST", path, params=params, character_id=character_id)
+        await self.write("POST", path, params=params, character_id=character_id)
+
+    async def write(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        json_body: Any = None,
+        character_id: int,
+    ) -> Any:
+        """Schreibende Aktion (POST/DELETE): ohne Cache und ohne automatische Wiederholung, damit
+        nichts doppelt angelegt wird. Liefert den JSON-Inhalt der Antwort oder None."""
+        response = await self._send(
+            method, path, params=params, json_body=json_body, character_id=character_id, retry=False
+        )
+        return response.json() if response.content else None
 
     # ------------------------------------------------------------------ internals
 
@@ -259,9 +275,10 @@ class EsiClient:
         json_body: Any = None,
         character_id: int | None = None,
         extra: Mapping[str, str] | None = None,
+        retry: bool = True,
     ) -> httpx.Response:
         url = f"{self._settings.esi_base_url}{path}"
-        retries_left = MAX_RETRIES
+        retries_left = MAX_RETRIES if retry else 0
         limit_waits_left = 1
         while True:
             await self._respect_pause()

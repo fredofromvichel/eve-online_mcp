@@ -8,6 +8,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ### Hinzugefügt
 
+- Tool `save_fitting`: speichert einen EFT-Fit als Personal Fitting im Spiel (Slots über
+  Dogma-Effekte, Drohnen in die Drohnenbucht, Munition in den Frachtraum; kein Speichern bei
+  unbekannten Namen oder zu vielen Modulen).
+- Tool `delete_fitting`: löscht nur Fittings, die über `save_fitting` angelegt wurden.
+- Tools `open_market_window`, `open_info_window`, `open_contract_window`: öffnen Fenster im
+  Spielclient.
+- Schutz für alle Aktionen im Spiel: 10 pro Minute je Charakter, Audit-Log ohne Tokens, keine
+  automatische Wiederholung.
+- Fehlermeldungen beginnen mit einem Code (`missing_scope:`, `unresolved_items:` …).
 - Lizenz: MIT (`LICENSE`), Spieldaten von Fenris Creations ausgenommen.
 - Tool `get_capabilities`: erteilte und fehlende Scopes je Charakter, nutzbare Tools,
   Corporation-Rollen.
@@ -21,6 +30,12 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach
 
 ### Geändert
 
+- Angeforderte Scopes auf 63 erweitert: plus `esi-fittings.write_fittings.v1` und
+  `esi-ui.open_window.v1`. **Beide zuerst in der EVE-Anwendung freigeben, dann deployen, dann
+  jeden Charakter neu anmelden.**
+- SDE speichert die Dogma-Effekte je Typ; beim ersten Start nach dem Update wird `typeDogma`
+  einmal neu importiert.
+- `docs/SPEC.md` auf Version 1.2 fortgeschrieben.
 - Angeforderte Scopes von 19 auf 61 erweitert (alle in der EVE-Anwendung freigegebenen lesenden
   Scopes inkl. Kontakte, ohne Corp-Wallets, plus `esi-ui.write_waypoint.v1`). **Nach dem Update jeden Charakter neu anmelden**
   (`/auth/login`); fehlt einer der Scopes in der EVE-Anwendung, scheitert der Login.

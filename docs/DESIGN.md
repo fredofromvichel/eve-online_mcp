@@ -109,3 +109,33 @@ Ersetzt SPEC v1.0 §4.2 (19 Scopes) und die Wegpunkte aus SPEC v1.0 §11; in SPE
 - **Folge für Betreiber:** Nach dem Update muss jeder Charakter sich einmal neu anmelden, damit die
   neuen Scopes erteilt werden. Fehlt ein angeforderter Scope in der EVE-Anwendung, scheitert der
   Login.
+
+## 11. Fittings und Client-Fenster (Entscheidung Betreiber, 2026-12-21)
+
+Ersetzt den Satz „einzige ändernde Aktion“ aus §10; in SPEC v1.2 übernommen.
+
+- **Neue Aktionen:** `save_fitting`, `delete_fitting`, `open_market_window`, `open_info_window`,
+  `open_contract_window`; Scopes `esi-fittings.write_fittings.v1` und `esi-ui.open_window.v1`
+  (zusammen 63). Kaufen, Verkaufen, Verträge annehmen, Mails und Item-Bewegungen bleiben
+  ausgeschlossen.
+- **Slots über Dogma-Effekte:** Die SDE-Tabelle `sde_type_dogma` speichert jetzt auch die
+  Effekt-IDs je Typ. Fehlt die Spalte (Datenbank aus älterer Version), wird sie angelegt und
+  `typeDogma` neu importiert; bis dahin ist die SDE kurz nicht bereit. Verworfen: Slot über Gruppen
+  oder Namensmuster (fehleranfällig bei neuen Modulen).
+- **Nur Slotanzahl prüfen:** CPU, Powergrid, Hardpoints und Rig-Größe prüft das Spiel beim
+  Anwenden des Fits; eine eigene Näherung bleibt `fit_resources` (Phase 2) vorbehalten.
+- **Alles oder nichts:** Ein unbekannter Name oder zu viele Module verhindern das Speichern
+  vollständig (Betreiberentscheidung). Verworfen: Teil-Fit ohne die unbekannten Items – ein
+  unvollständiger Fit fällt im Spiel erst beim „Buy Fit“ auf.
+- **Löschen nur eigener Fittings:** `save_fitting` merkt sich die `fitting_id` in SQLite
+  (`mcp_fittings`); `delete_fitting` lehnt alle anderen ab (Betreiberentscheidung). Ein geleakter
+  Bearer-Token kann so keine im Spiel angelegten Fittings zerstören.
+- **Schutz:** 10 Aktionen pro Minute je Charakter (im Speicher, gilt auch für `set_waypoint`),
+  Audit-Log je Aktion ohne Tokens, schreibende ESI-Aufrufe ohne automatische Wiederholung (sonst
+  doppelte Fittings nach Timeout).
+- **Fehlercodes** als Präfix der Fehlermeldung (`missing_scope: …`), damit das Modell gezielt
+  reagieren kann, ohne das Antwortformat zu ändern.
+- **Offen:** Den genauen Wortlaut der ESI-Meldung bei voller Fitting-Liste kennen wir nicht;
+  erkannt wird eine 400 mit „limit“, „maximum“ oder „too many“.
+- **Folge für Betreiber:** Beide Scopes zuerst in der EVE-Anwendung freigeben, dann deployen, dann
+  jeden Charakter neu anmelden.

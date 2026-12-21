@@ -1,10 +1,17 @@
 # EVE-MCP – Anforderungen (SPEC)
 
-Stand: 17.12.2026 · Version 1.1 · Status: umgesetzt (Phase 1), fortgeschrieben
+Stand: 21.12.2026 · Version 1.2 · Status: umgesetzt (Phase 1), fortgeschrieben
 
 > Begründungen und verworfene Alternativen: [`DESIGN.md`](DESIGN.md).
 
-**Änderungen gegenüber Version 1.0 (16.12.2026)**
+**Änderungen in Version 1.2 (21.12.2026)**
+
+| Abschnitt | Änderung | Grund |
+|---|---|---|
+| §1, §2, §5, §6, §11 | Neue Aktionen im Spiel: `save_fitting`, `delete_fitting` (nur selbst angelegte), `open_market_window`, `open_info_window`, `open_contract_window`; Rate-Limit, Audit-Log, Fehlercodes | Entscheidung Betreiber ([DESIGN §11](DESIGN.md#11-fittings-und-client-fenster-entscheidung-betreiber-2026-12-21)) |
+| §4.2 | 63 Scopes: plus `esi-fittings.write_fittings.v1`, `esi-ui.open_window.v1` | dito |
+
+**Änderungen in Version 1.1 gegenüber Version 1.0 (16.12.2026)**
 
 | Abschnitt | Änderung | Grund |
 |---|---|---|
@@ -16,7 +23,7 @@ Stand: 17.12.2026 · Version 1.1 · Status: umgesetzt (Phase 1), fortgeschrieben
 
 ## 1. Ziel
 
-Ein selbst gehosteter, **lesender** MCP-Server (einzige Ausnahme: Autopilot-Wegpunkt setzen), über den Claude (Web, Desktop, Mobile) jederzeit die Daten der eigenen EVE-Online-Charaktere und öffentliche Spieldaten abrufen kann – auch unterwegs, ohne laufenden EVE-Client und ohne Pyfa.
+Ein selbst gehosteter, **überwiegend lesender** MCP-Server (Ausnahmen auf ausdrücklichen Wunsch: Wegpunkt setzen, Fittings speichern/löschen, Fenster im Client öffnen), über den Claude (Web, Desktop, Mobile) jederzeit die Daten der eigenen EVE-Online-Charaktere und öffentliche Spieldaten abrufen kann – auch unterwegs, ohne laufenden EVE-Client und ohne Pyfa.
 
 Hauptanwendungsfälle:
 - Fits prüfen: „Kann ich diesen EFT-Fit fliegen? Welche Skills fehlen, wie lange dauert das Training?“
@@ -27,7 +34,7 @@ Hauptanwendungsfälle:
 
 | Thema | Entscheidung |
 |---|---|
-| Zugriff | Lesen. Einziger schreibender ESI-Scope ist `esi-ui.write_waypoint.v1` für das Tool `set_waypoint`; keine weiteren Aktionen im Spiel. |
+| Zugriff | Lesen. Schreibende ESI-Scopes nur `esi-ui.write_waypoint.v1` (`set_waypoint`), `esi-fittings.write_fittings.v1` (`save_fitting`, `delete_fitting`) und `esi-ui.open_window.v1` (`open_*_window`). Kein Kaufen, Verkaufen, Vertrag annehmen, Mail senden, Item bewegen. |
 | Nutzer | Ein Betreiber, ein oder mehrere eigene Charaktere per Allowlist (`ALLOWED_CHARACTER_IDS`). |
 | Claude ↔ Server | Remote MCP, Transport **Streamable HTTP**, Auth per **statischem Bearer-Token im Header** (`Authorization: Bearer <MCP_API_TOKEN>`), den der Betreiber beim Anlegen des Custom Connectors in Claude einmal einträgt. Kein OAuth zwischen Claude und Server (unnötig für einen Nutzer). |
 | Server ↔ EVE | EVE-SSO (OAuth 2.0 Authorization Code + PKCE), einmaliger Login im Browser über eine Setup-Seite. Der Server speichert den Refresh-Token verschlüsselt und erneuert Access-Tokens selbst. |
@@ -61,10 +68,10 @@ Claude ──HTTPS + Bearer──► nginx (TLS) ──► container eve-mcp :80
 - App-Registrierung auf developers.eveonline.com: Callback `${PUBLIC_BASE_URL}/auth/callback`, genau die Scopes aus 4.2. EVE-SSO lehnt den Login ab, wenn ein angeforderter Scope in der Anwendung fehlt.
 
 ### 4.2 Scopes
-61 Scopes, zentral in der Konstante `SCOPES` (`src/eve_mcp/sso.py`); die vollständige Liste steht in der README (Schritt 1, ein Test hält beide synchron). Umfang:
+63 Scopes, zentral in der Konstante `SCOPES` (`src/eve_mcp/sso.py`); die vollständige Liste steht in der README (Schritt 1, ein Test hält beide synchron). Umfang:
 - alle lesenden Charakter-Scopes, die die EVE-Anwendung des Betreibers freigibt (u. a. Skills, Standort, Assets, Wallet, Kontakte, Klone, Industrie, Verträge, Killmails, Kalender, Benachrichtigungen, Flotte, Fittings),
 - lesende Corporation- und Allianz-Scopes (nur mit passender Corporation-Rolle im Spiel nutzbar; ohne Corp-Wallets),
-- `esi-ui.write_waypoint.v1` als einziger schreibender Scope,
+- schreibend nur `esi-ui.write_waypoint.v1`, `esi-fittings.write_fittings.v1` und `esi-ui.open_window.v1`,
 - nicht angefordert: `esi-characters.write_contacts.v1` und alle übrigen schreibenden Scopes.
 
 Beim Start prüfen, ob der gespeicherte Token alle Scopes hat; fehlende in `/auth/status` anzeigen. Jedes Charakter-Tool prüft vor dem ESI-Aufruf seinen Scope und nennt einen fehlenden Scope in der Fehlermeldung.
@@ -80,7 +87,7 @@ Beim Start prüfen, ob der gespeicherte Token alle Scopes hat; fehlende in `/aut
 
 ## 5. MCP-Tools
 
-Alle Tools außer `set_waypoint`: `readOnlyHint: true`. Alle Tools: klare deutschsprachige Beschreibung, englische Spielbegriffe. Antworten kompaktes JSON mit **aufgelösten Namen** (Item-, System-, Stationsnamen statt nur IDs), Zeitstempel `as_of` und `cached_until`. Große Listen begrenzen (`limit`, Standard 50) und Summen mitliefern. Optionaler Parameter `character` (Name oder ID), Standard = erster Eintrag aus `ALLOWED_CHARACTER_IDS`.
+Alle Tools außer den Aktionen im Spiel (§5.4): `readOnlyHint: true`. Fehlermeldungen beginnen mit einem Code (`missing_scope:`, `unresolved_items:`, `too_many_modules:`, `fitting_limit_reached:`, `rate_limited:` …). Alle Tools: klare deutschsprachige Beschreibung, englische Spielbegriffe. Antworten kompaktes JSON mit **aufgelösten Namen** (Item-, System-, Stationsnamen statt nur IDs), Zeitstempel `as_of` und `cached_until`. Große Listen begrenzen (`limit`, Standard 50) und Summen mitliefern. Optionaler Parameter `character` (Name oder ID), Standard = erster Eintrag aus `ALLOWED_CHARACTER_IDS`.
 
 ### 5.1 MVP (Phase 1)
 
@@ -103,7 +110,7 @@ Alle Tools außer `set_waypoint`: `readOnlyHint: true`. Alle Tools: klare deutsc
 | `get_system_info` | System: Region, Sec, Stationen, Kills/Jumps letzte Stunde | system_kills, system_jumps, universe/names; SDE |
 | `get_capabilities` | Je Charakter erteilte und fehlende Scopes, nutzbare Tools, Corporation-Rollen; für das Modell der Einstieg bei der Frage „was geht?“ | characters/{id}/roles; Token-Speicher |
 | `esi_get` | Generischer **GET** auf jede lesende ESI-Route aus einer Routentabelle (erzeugt aus der OpenAPI-Spec zum Compatibility-Date). Prüft den Scope vorab, ersetzt `{character_id}`, `{corporation_id}`, `{alliance_id}`, lehnt fremde Charaktere sowie die Parameter `token`/`datasource` ab, löst IDs in Namen auf | beliebig (nur GET) |
-| `set_waypoint` | **Einzige schreibende Aktion:** Autopilot-Wegpunkt auf System oder NPC-Station setzen (`clear_other_waypoints`, `add_to_beginning`). Nur auf ausdrücklichen Wunsch; wirkt nur bei eingeloggtem Spielclient | POST ui/autopilot/waypoint |
+| `set_waypoint` | Autopilot-Wegpunkt auf System oder NPC-Station setzen (`clear_other_waypoints`, `add_to_beginning`); Regeln siehe §5.4 | POST ui/autopilot/waypoint |
 
 ### 5.2 Phase 2
 | Tool | Zweck |
@@ -112,7 +119,21 @@ Alle Tools außer `set_waypoint`: `readOnlyHint: true`. Alle Tools: klare deutsc
 | `skill_plan` | Trainingsplan zu Zielskills inkl. Reihenfolge der Voraussetzungen und Zeit (Attribute + Implantate berücksichtigen) |
 | `get_industry_jobs`, `get_mining_ledger`, `get_contracts`, `get_clones_implants`, `get_killmails` | aufbereitete Charakterdaten (Rohdaten schon jetzt über `esi_get`) |
 
-POST-Aufrufe an ESI bleiben auf die Lookups (`universe/ids`, `universe/names`, `route`, `assets/names`) und den Wegpunkt beschränkt.
+POST-/DELETE-Aufrufe an ESI bleiben auf die Lookups (`universe/ids`, `universe/names`, `route`, `assets/names`) und die Aktionen aus §5.4 beschränkt.
+
+### 5.4 Aktionen im Spiel
+
+| Tool | Zweck | ESI |
+|---|---|---|
+| `save_fitting` | EFT-Fit als Personal Fitting speichern (`eft`, `name` ≤ 50, `description` ≤ 500) | POST characters/{id}/fittings |
+| `delete_fitting` | Fitting löschen – nur über `save_fitting` angelegte (`fitting_id` in SQLite gemerkt) | DELETE characters/{id}/fittings/{fitting_id} |
+| `open_market_window` | Marktansicht eines Items im Client öffnen | POST ui/openwindow/marketdetails |
+| `open_info_window` | Info-Fenster zu Item, Charakter, Corp, Allianz, System, Station öffnen | POST ui/openwindow/information |
+| `open_contract_window` | Vertrag im Client öffnen | POST ui/openwindow/contract |
+
+Regeln für alle sechs Aktionen (inkl. `set_waypoint`): `readOnlyHint: false`, nur `delete_fitting` mit `destructiveHint: true`; Beschreibung beginnt mit „SCHREIBT ins Spiel“ bzw. „ÖFFNET ein Fenster im Client“ und enthält „Nur auf ausdrücklichen Wunsch des Nutzers aufrufen“; Scope-Prüfung vor jedem ESI-Aufruf; höchstens 10 Aktionen pro Minute je Charakter; jede Aktion im Log mit Zeit, Charakter, Tool und Ziel, ohne Tokens; keine automatische Wiederholung; Antworten von Fenstern und Wegpunkt mit dem Hinweis, dass der Charakter eingeloggt sein muss.
+
+`save_fitting`: Slot je Modul aus Dogma-Effekten (11 Low, 13 Mid, 12 High, 2663 Rig, 3772 Subsystem), Flags `LoSlot0..7`, `MedSlot0..7`, `HiSlot0..7`, `RigSlot0..2`, `SubSystemSlot0..3`; Drohnen `DroneBay`, Fighter `FighterBay`, übrige Items und geladene Munition (1 je Modul) `Cargo`. Prüfung nur der Slotanzahl gegen das Schiff (T3 inkl. Subsystem-Modifikatoren). Unbekannte Namen → `unresolved_items`, zu viele Module → `too_many_modules`; in beiden Fällen kein POST. ESI 400 mit Limit-Meldung → `fitting_limit_reached`.
 
 ### 5.3 Fachliche Regeln für `check_fit`
 - EFT-Format: Kopfzeile `[Ship, Name]`; Abschnitte durch Leerzeilen getrennt (Low, Mid, High, Rigs, Subsystems, Drohnen/Cargo); `Modul, Ladung`; `Item xN`; `[Empty … slot]` ignorieren; Suffix `/offline` ignorieren.
@@ -129,7 +150,7 @@ POST-Aufrufe an ESI bleiben auf die Lookups (`universe/ids`, `universe/names`, `
 - Kein Token in URLs oder Query-Strings.
 - Container: Non-root-User, Read-only-Root-FS, nur `/data` beschreibbar, `no-new-privileges`, keine Ports außer intern für nginx.
 - Secrets: `.env` in `.gitignore`, `.env.example` mit Platzhaltern. GitHub: Secret Scanning und Dependabot aktiv (Secret Scanning schaltet der Repo-Inhaber in den Einstellungen ein).
-- Schreibende Scopes nur `esi-ui.write_waypoint.v1`; `set_waypoint` ist als nicht nur lesend gekennzeichnet, damit der Client nachfragen kann.
+- Schreibende Scopes nur die drei aus §2; die Aktions-Tools sind als nicht nur lesend gekennzeichnet, damit der Client nachfragen kann. Löschen nur selbst angelegter Fittings begrenzt den Schaden bei einem geleakten Bearer-Token.
 
 ## 7. Konfiguration (Env)
 Alle instanzspezifischen und schützenswerten Werte (Domain, Kontakt, Character-IDs, Secrets, Schlüssel) ausschließlich in `.env`. Im Repo liegt nur `.env.example` ohne echte Werte. Auch Beispiel- und Testdaten enthalten keine echten Character-IDs, Namen oder Domains.
@@ -172,4 +193,4 @@ HOST_PORT=8000                   # Port auf 127.0.0.1 für nginx
 7. In Logs keine Tokens, keine vollständigen IPs.
 
 ## 11. Außerhalb des Umfangs
-Schreibende Scopes außer Wegpunkten (Fits speichern, Mails, Kontakte), Multi-User, öffentliches Listing im Connector-Verzeichnis, Missionsdaten (nicht in ESI), Integration in andere eigene Tools (später möglich: gemeinsamer Token-Speicher).
+Schreibende Scopes außer Wegpunkten, Fittings und Client-Fenstern (Mails, Kontakte, Kaufen/Verkaufen, Verträge annehmen, Items bewegen), Prüfung von CPU/Powergrid/Hardpoints beim Speichern, Multi-User, öffentliches Listing im Connector-Verzeichnis, Missionsdaten (nicht in ESI), Integration in andere eigene Tools (später möglich: gemeinsamer Token-Speicher).

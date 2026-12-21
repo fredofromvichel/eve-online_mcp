@@ -8,9 +8,9 @@ Marktpreise, Routen und statische Spieldaten. Der Server läuft als Docker-Conta
 eigenen Debian-Server hinter nginx und wird in Claude (Web, Desktop, Mobil) als
 **Custom Connector** eingebunden.
 
-- **Fast nur lesend.** Alle angeforderten ESI-Scopes sind lesend – mit einer Ausnahme:
-  `set_waypoint` setzt auf Wunsch einen Autopilot-Wegpunkt im Spielclient. Fits speichern, Mails
-  senden oder Kontakte ändern kann der Server nicht.
+- **Überwiegend lesend.** Nur auf ausdrücklichen Wunsch wirkt der Server ins Spiel: Wegpunkt setzen,
+  Fittings speichern und selbst angelegte wieder löschen, Markt-, Info- und Vertragsfenster im Client
+  öffnen. Kaufen, verkaufen, Verträge annehmen, Mails senden oder Items bewegen kann er nicht.
 - **Nur für dich.** Zugriff auf `/mcp` nur mit Bearer-Token; nur freigegebene Charaktere
   (Allowlist).
 - **Ohne persönliche Daten im Repo.** Domain, Character-IDs, Schlüssel und Kontaktadresse stehen
@@ -63,10 +63,22 @@ aus `ALLOWED_CHARACTER_IDS`.
 | `get_system_info` | Region, Sicherheitsstatus, NPC-Stationen, aktuelle Aktivität | „Ist in Tama gerade viel los?“ |
 | `get_capabilities` | Erteilte und fehlende Scopes je Charakter, welche Tools nutzbar sind, Corp-Rollen | „Was darfst du bei meinem Charakter alles abfragen?“ |
 | `esi_get` | Generischer Lesezugriff auf jede lesende ESI-Route (Klone, Implantate, Industrie, Verträge, Killmails, Kalender, Corp-Daten …), IDs mit Namen aufgelöst | „Welche Industriejobs laufen gerade?“ |
-| `set_waypoint` | **Einzige ändernde Aktion:** setzt einen Autopilot-Wegpunkt (System, NPC-Station) im laufenden Spielclient | „Setz Jita als Ziel.“ |
+| `set_waypoint` | ✏️ setzt einen Autopilot-Wegpunkt (System, NPC-Station) im laufenden Spielclient | „Setz Jita als Ziel.“ |
+| `save_fitting` | ✏️ speichert einen EFT-Fit unter *Personal Fittings* (Slots über Dogma-Effekte, Drohnen in die Drohnenbucht, Munition in den Frachtraum) | „Speicher mir diesen Fit im Spiel.“ |
+| `delete_fitting` | ✏️ löscht ein Fitting – **nur solche, die über `save_fitting` angelegt wurden** | „Lösch den eben gespeicherten Fit wieder.“ |
+| `open_market_window` | ✏️ öffnet die Marktansicht eines Items im Client | „Öffne den Markt für Ogre I.“ |
+| `open_info_window` | ✏️ öffnet das Info-Fenster zu Item, Charakter, Corp, Allianz, System oder Station | „Zeig mir die Info zu Jita im Spiel.“ |
+| `open_contract_window` | ✏️ öffnet einen Vertrag im Client | „Öffne den Vertrag 123456.“ |
+
+✏️ = wirkt ins Spiel. Diese Tools sind für Claude als nicht nur lesend gekennzeichnet, ihre
+Beschreibung verlangt einen ausdrücklichen Wunsch des Nutzers, und es gilt ein Limit von
+10 Aktionen pro Minute je Charakter; jede Aktion wird protokolliert (ohne Tokens). Fenster und
+Wegpunkte wirken nur, wenn der Charakter im Spiel eingeloggt ist – ESI meldet sonst trotzdem Erfolg.
+Fittings werden auf dem Server von EVE gespeichert und brauchen keinen laufenden Client.
 
 Vor dem Aufruf prüft jedes Charakter-Tool, ob der nötige Scope erteilt ist, und nennt sonst genau den
-fehlenden Scope. `get_capabilities` liefert Claude die vollständige Übersicht; Corp-Routen von
+fehlenden Scope. Fehlermeldungen beginnen mit einem Code (z. B. `missing_scope:`, `unresolved_items:`,
+`too_many_modules:`, `rate_limited:`). `get_capabilities` liefert Claude die vollständige Übersicht; Corp-Routen von
 `esi_get` brauchen zusätzlich eine passende Corporation-Rolle im Spiel (in NPC-Corps gibt es keine).
 
 Handelsknoten für `get_market_prices`: `jita`, `amarr`, `dodixie`, `rens`, `hek` (Standard aus
@@ -86,7 +98,7 @@ nginx auf dem Host ── TLS (certbot) · Basic Auth für /auth/login und /auth
         │  http://127.0.0.1:8000
         ▼
 Docker-Container „eve-mcp“ (non-root, Read-only-Dateisystem)
-  ├─ /mcp       MCP-Server (Streamable HTTP), 18 Tools
+  ├─ /mcp       MCP-Server (Streamable HTTP), 23 Tools
   ├─ /auth/*    Login über EVE SSO, Statusseite
   ├─ /healthz   Healthcheck
   └─ /data      Volume: SQLite mit ESI-Cache, statischen Spieldaten, verschlüsselten Refresh-Tokens
@@ -116,7 +128,7 @@ Docker-Container „eve-mcp“ (non-root, Read-only-Dateisystem)
 | Tokens | Refresh-Tokens Fernet-verschlüsselt in SQLite, Access-Tokens nur im Speicher, nie in URLs |
 | Logs | keine Tokens, Secrets oder Authorization-Header; IPs gekürzt (IPv4 /24, IPv6 /48) |
 | Container | UID 10001, Read-only-Root-FS, nur `/data` beschreibbar, `no-new-privileges`, alle Capabilities entfernt, Port nur auf `127.0.0.1` |
-| ESI | lesende Scopes plus `esi-ui.write_waypoint.v1` (nur Wegpunkte); `esi_get` erlaubt nur GET-Routen aus einer festen Liste und nur den eigenen Charakter |
+| ESI | lesende Scopes plus drei schreibende (Wegpunkte, Fittings, Client-Fenster); Löschen nur für selbst angelegte Fittings; 10 Schreibaktionen pro Minute je Charakter, jede protokolliert; `esi_get` erlaubt nur GET-Routen aus einer festen Liste und nur den eigenen Charakter |
 | Repo | öffentlich, ohne echte Werte; `.env` steht in `.gitignore`; Secret Scanning, Push Protection und Dependabot-Warnungen in den Repo-Einstellungen einschalten (siehe [Voraussetzungen](#voraussetzungen)) |
 | Updates | täglich automatisch, nur Commits mit grüner CI; Änderungen an `docker-compose.yml` oder `deploy/` nur nach manueller Freigabe; wöchentlicher Neubau mit aktuellem Basis-Image; Rollback bei fehlgeschlagenem Healthcheck |
 
@@ -160,7 +172,8 @@ Anwendung erstellen:
 
 - **Connection Type:** Authentication & API Access
 - **Callback URL:** `https://eve-mcp.example.com/auth/callback` (mit deiner Domain)
-- **Permissions (Scopes):** genau diese 61 (alle lesend außer `esi-ui.write_waypoint.v1`):
+- **Permissions (Scopes):** genau diese 63 (alle lesend außer `esi-ui.write_waypoint.v1`,
+  `esi-ui.open_window.v1` und `esi-fittings.write_fittings.v1`):
 
   ```text
   publicData
@@ -177,7 +190,9 @@ Anwendung erstellen:
   esi-assets.read_assets.v1
   esi-fleets.read_fleet.v1
   esi-ui.write_waypoint.v1
+  esi-ui.open_window.v1
   esi-fittings.read_fittings.v1
+  esi-fittings.write_fittings.v1
   esi-corporations.read_structures.v1
   esi-characters.read_loyalty.v1
   esi-characters.read_medals.v1
@@ -232,6 +247,10 @@ Client ID und Secret Key notieren (Schritt 3).
 > EVE-Anwendung, lehnt EVE den Login ab. Zusätzliche Scopes in der Anwendung schaden nicht, werden
 > aber nicht angefordert. `esi-characters.write_contacts.v1` wird bewusst **nicht** angefordert
 > (Schreibrecht ohne Tool) und sollte in der Anwendung abgewählt werden.
+>
+> **Update auf eine Version mit neuen Scopes** (z. B. Fittings und Client-Fenster): zuerst die
+> neuen Scopes in der EVE-Anwendung freigeben, dann deployen, dann jeden Charakter über
+> `/auth/login` neu anmelden. Bestehende Logins laufen bis dahin weiter, nur ohne die neuen Tools.
 
 ### 2. Repository nach `/opt/eve-mcp` klonen
 
@@ -463,9 +482,12 @@ nächste Update wieder den neuesten grünen Stand.
 | Tool meldet „Charakter … ist nicht angemeldet“ oder „Login für … ist ungültig“ | Refresh-Token ungültig (z. B. nach Passwortwechsel oder neuem `TOKEN_ENCRYPTION_KEY`). `/auth/status` zeigt das; `/auth/login` erneut aufrufen. |
 | `/auth/status` zeigt fehlende Scopes | Nach einem Update mit neuen Scopes oder bei geänderter EVE-Anwendung: Scopes in der Anwendung (Schritt 1) ergänzen, dann `/auth/login` erneut. |
 | EVE-Login bricht mit einem Fehler zu Scopes ab | Ein vom Server angeforderter Scope ist in der EVE-Anwendung nicht freigeschaltet. Liste aus Schritt 1 vergleichen. |
-| „… hat das Recht … nicht erteilt“ | Der Charakter hat den Scope beim letzten Login nicht erteilt; `/auth/login` erneut. |
+| `missing_scope: … hat das Recht … nicht erteilt` | Der Charakter hat den Scope beim letzten Login nicht erteilt, oder er fehlt in der EVE-Anwendung. Scope dort freigeben, dann `/auth/login` erneut. |
+| `not_own_fitting` | `delete_fitting` löscht nur Fittings, die über `save_fitting` angelegt wurden. Andere im Spiel löschen. |
+| `rate_limited` | Mehr als 10 Aktionen ins Spiel pro Minute; kurz warten. |
+| `fitting_limit_reached` | Höchstzahl gespeicherter Fittings erreicht; im Spiel alte löschen. |
 | „Kein Zugriff: dem Charakter fehlt die nötige Corporation-Rolle“ | Corp-Daten brauchen eine Rolle im Spiel (z. B. Director, Accountant). In NPC-Corps nicht möglich. |
-| `set_waypoint` ohne Wirkung | Der Charakter muss im Spielclient eingeloggt sein. |
+| `set_waypoint` oder `open_*_window` ohne Wirkung | Der Charakter muss im Spielclient eingeloggt sein. |
 | „Charakter … ist nicht freigegeben“ | ID fehlt in `ALLOWED_CHARACTER_IDS`; eintragen und `sudo docker compose up -d`. |
 | „Statische Daten werden noch geladen …“ | Erster Start: Die SDE wird noch importiert. Nach etwa einer Minute erneut fragen; Fortschritt in `sudo docker compose logs eve-mcp`. |
 | Antworten mit `stale: true`, „ESI ist nicht erreichbar“ oder „Fehler 502/503/504“ | ESI-Downtime (täglich ca. 11:00 UTC, einige Minuten). Es werden zwischengespeicherte Daten geliefert, sonst eine klare Meldung. Später erneut versuchen. |
@@ -492,8 +514,11 @@ Eine JSON-Antwort mit `"result"` bedeutet: Token und nginx passen. Ohne Token mu
 
 - **Keine laufenden Agent-Missionen:** ESI stellt Missionsdaten nicht bereit; der Server kann sie
   daher nicht liefern.
-- **Fast nur lesend:** Nur Wegpunkte lassen sich setzen; Fits speichern, Mails senden oder Kontakte
-  ändern ist bewusst nicht möglich.
+- **Überwiegend lesend:** Ins Spiel wirken nur Wegpunkte, Fittings und Client-Fenster. Kaufen,
+  verkaufen, Verträge annehmen, Mails senden, Kontakte ändern oder Items bewegen ist bewusst nicht
+  möglich.
+- **`save_fitting` prüft nur die Anzahl der Slots,** nicht CPU, Powergrid, Hardpoints oder
+  Rig-Größen; ein überladener Fit wird gespeichert und zeigt sich erst im Spiel.
 - **Corp-Daten** über `esi_get` nur mit passender Corporation-Rolle im Spiel.
 - **Ein Nutzer:** gedacht für dich und deine eigenen Charaktere, nicht als öffentlicher Dienst.
 - **Phase 2** (geplant): Fitting-Ressourcen, Skillpläne und eigene Tools für Industrie, Mining,

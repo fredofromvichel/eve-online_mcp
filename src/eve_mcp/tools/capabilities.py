@@ -14,6 +14,7 @@ from pydantic import Field
 
 from eve_mcp.capabilities import (
     TOOL_SCOPES,
+    WRITE_TOOLS,
     find_route,
     missing,
     placeholder_values,
@@ -26,11 +27,13 @@ from eve_mcp.sso import SCOPES
 from eve_mcp.tokens import LOGIN_HINT
 from eve_mcp.tools.common import (
     DEFAULT_LIMIT,
+    HINT_CLIENT_ONLINE,
     TOOL_ANNOTATIONS,
     CharacterArg,
     LimitArg,
     envelope,
     esi_hint,
+    perform_write,
     resolve_character,
     tool_guard,
 )
@@ -118,7 +121,7 @@ async def get_capabilities(services: Services, character: str | None) -> dict[st
     data = {
         "characters": characters,
         "requested_scopes": list(SCOPES),
-        "write_access": ["set_waypoint (Autopilot-Wegpunkt setzen)"],
+        "write_access": [f"{tool} ({text})" for tool, text in WRITE_TOOLS.items()],
     }
     return envelope(data, *results, hints=hints)
 
@@ -279,16 +282,18 @@ async def set_waypoint(
 ) -> dict[str, Any]:
     char = await resolve_character(services, character, TOOL_SCOPES["set_waypoint"][0])
     destination_id, name = await _destination_id(services, destination)
-    await services.esi.post_action(
-        "/ui/autopilot/waypoint",
-        params={
-            "destination_id": destination_id,
-            "clear_other_waypoints": str(clear_other_waypoints).lower(),
-            "add_to_beginning": str(add_to_beginning).lower(),
-        },
-        character_id=char.character_id,
-    )
-    log.info("Wegpunkt %d für Charakter %d gesetzt", destination_id, char.character_id)
+    params = {
+        "destination_id": destination_id,
+        "clear_other_waypoints": str(clear_other_waypoints).lower(),
+        "add_to_beginning": str(add_to_beginning).lower(),
+    }
+
+    async def post() -> None:
+        await services.esi.post_action(
+            "/ui/autopilot/waypoint", params=params, character_id=char.character_id
+        )
+
+    await perform_write(services, char, "set_waypoint", f"{name} ({destination_id})", post)
     return envelope(
         {
             "character": char.name,
@@ -298,7 +303,7 @@ async def set_waypoint(
             "clear_other_waypoints": clear_other_waypoints,
             "add_to_beginning": add_to_beginning,
         },
-        hints=["Der Charakter muss im Spiel eingeloggt sein, damit der Wegpunkt erscheint."],
+        hints=[HINT_CLIENT_ONLINE],
     )
 
 
@@ -352,6 +357,6 @@ def register_capability_tools(server: MCPServer, services: Services) -> None:
         clear_other_waypoints: bool = False,
         add_to_beginning: bool = False,
     ) -> dict[str, Any]:
-        """SCHREIBT ins Spiel: setzt einen Autopilot-Wegpunkt für den Charakter (einzige
-        verändernde Aktion dieses Servers). Nur auf ausdrücklichen Wunsch des Nutzers aufrufen."""
+        """SCHREIBT ins Spiel: setzt einen Autopilot-Wegpunkt für den Charakter. Nur auf ausdrücklichen
+        Wunsch des Nutzers aufrufen. Wirkt nur, wenn der Charakter im Spiel eingeloggt ist."""
         return await set_waypoint(services, destination, character, clear_other_waypoints, add_to_beginning)

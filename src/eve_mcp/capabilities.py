@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from importlib import resources
 
 WAYPOINT_SCOPE = "esi-ui.write_waypoint.v1"
+FITTING_WRITE_SCOPE = "esi-fittings.write_fittings.v1"
+OPEN_WINDOW_SCOPE = "esi-ui.open_window.v1"
 _PLACEHOLDER = re.compile(r"^\{([a-z_]+)\}$")
 _ID_VALUE = re.compile(r"^\d{1,20}$")
 _TEXT_VALUE = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
@@ -99,6 +101,21 @@ TOOL_SCOPES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "get_capabilities": ((), ("esi-characters.read_corporation_roles.v1",)),
     "esi_get": ((), ()),
     "set_waypoint": ((WAYPOINT_SCOPE,), ()),
+    "save_fitting": ((FITTING_WRITE_SCOPE,), ()),
+    "delete_fitting": ((FITTING_WRITE_SCOPE,), ()),
+    "open_market_window": ((OPEN_WINDOW_SCOPE,), ()),
+    "open_info_window": ((OPEN_WINDOW_SCOPE,), ()),
+    "open_contract_window": ((OPEN_WINDOW_SCOPE,), ()),
+}
+
+# Tools, die im Spiel etwas verändern oder auslösen (Rate-Limit und Audit-Log)
+WRITE_TOOLS: dict[str, str] = {
+    "set_waypoint": "Autopilot-Wegpunkt setzen",
+    "save_fitting": "Fitting im Spiel speichern",
+    "delete_fitting": "selbst angelegtes Fitting löschen",
+    "open_market_window": "Marktfenster im Client öffnen",
+    "open_info_window": "Infofenster im Client öffnen",
+    "open_contract_window": "Vertragsfenster im Client öffnen",
 }
 
 

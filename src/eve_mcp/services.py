@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from eve_mcp import httpcache, sde, tokens
+from eve_mcp import httpcache, sde, tokens, writes
 from eve_mcp.config import Settings
 from eve_mcp.crypto import TokenCipher
 from eve_mcp.db import Database
@@ -20,6 +20,7 @@ from eve_mcp.names import NameResolver
 from eve_mcp.sde import Sde, SdeSync
 from eve_mcp.sso import SsoClient
 from eve_mcp.tokens import TokenStore
+from eve_mcp.writes import WriteGuard
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ class Services:
     sso: SsoClient
     tokens: TokenStore
     names: NameResolver
+    writes: WriteGuard
     _background: list[asyncio.Task[None]] = field(default_factory=list)
 
     async def startup(self, *, background_tasks: bool = True) -> None:
@@ -76,6 +78,7 @@ def build_services(settings: Settings) -> Services:
     httpcache.ensure_schema(db)
     sde.ensure_schema(db)
     tokens.ensure_schema(db)
+    writes.ensure_schema(db)
     http = httpx.AsyncClient(timeout=15.0)
     sso = SsoClient(settings, http)
     token_store = TokenStore(db, TokenCipher(settings.token_encryption_key.get_secret_value()), sso)
@@ -91,4 +94,5 @@ def build_services(settings: Settings) -> Services:
         sso=sso,
         tokens=token_store,
         names=NameResolver(esi, sde_data),
+        writes=WriteGuard(db),
     )

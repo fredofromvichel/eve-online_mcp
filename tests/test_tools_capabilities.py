@@ -29,8 +29,8 @@ def grant(svc: Services, scopes: tuple[str, ...]) -> None:
 
 def test_route_table_covers_requested_scopes() -> None:
     scoped = {r.scope for r in routes() if r.scope}
-    # publicData hat keine eigene GET-Route, der Wegpunkt-Scope nur eine POST-Route
-    exempt = {"publicData", WAYPOINT}
+    # publicData hat keine eigene GET-Route, die Schreib-Scopes nur POST/DELETE-Routen
+    exempt = {"publicData", WAYPOINT, "esi-fittings.write_fittings.v1", "esi-ui.open_window.v1"}
     assert [s for s in SCOPES if s not in scoped and s not in exempt] == []
 
 

@@ -305,3 +305,40 @@ async def test_post_route_not_cached(esi: EsiClient) -> None:
     await esi.post("/route/30000142/30002187", {"preference": "Shorter"})
     await esi.post("/route/30000142/30002187", {"preference": "Shorter"})
     assert route.call_count == 2
+
+
+@respx.mock
+async def test_write_posts_json_and_returns_body(esi: EsiClient) -> None:
+    route = respx.post(f"{ESI}/characters/2100000001/fittings").mock(
+        return_value=httpx.Response(201, json={"fitting_id": 77})
+    )
+    data = await esi.write(
+        "POST", "/characters/2100000001/fittings", json_body={"a": 1}, character_id=2100000001
+    )
+    assert data == {"fitting_id": 77}
+    assert json.loads(route.calls.last.request.content) == {"a": 1}
+    assert route.calls.last.request.headers["Authorization"] == "Bearer access-1"
+
+
+@respx.mock
+async def test_write_delete_without_body(esi: EsiClient) -> None:
+    respx.delete(f"{ESI}/characters/2100000001/fittings/77").mock(return_value=httpx.Response(204))
+    assert await esi.write("DELETE", "/characters/2100000001/fittings/77", character_id=2100000001) is None
+
+
+@respx.mock
+async def test_write_is_never_retried(esi: EsiClient, sleep: FakeSleep) -> None:
+    """Ein wiederholter POST könnte ein Fitting doppelt anlegen."""
+    route = respx.post(f"{ESI}/ui/openwindow/marketdetails").mock(return_value=httpx.Response(503))
+    with pytest.raises(EsiError):
+        await esi.write(
+            "POST", "/ui/openwindow/marketdetails", params={"type_id": 34}, character_id=2100000001
+        )
+    assert route.call_count == 1
+    route.side_effect = [httpx.ConnectError("weg")]
+    with pytest.raises(EsiError):
+        await esi.write(
+            "POST", "/ui/openwindow/marketdetails", params={"type_id": 34}, character_id=2100000001
+        )
+    assert route.call_count == 2
+    assert sleep.calls == []

@@ -40,7 +40,9 @@ Ein Python-Prozess (uvicorn) mit einer Starlette-Anwendung. Sie bündelt drei Be
 | `tokens.py` | Token-Speicher: verschlüsselte Refresh-Tokens, Access-Tokens im Speicher, Erneuerung |
 | `names.py` | Namensauflösung (ESI `/universe/names`, Strukturen, SDE) |
 | `eft.py`, `skills.py`, `security.py`, `hubs.py` | Fachlogik: EFT-Parser, SP-/Trainingszeit, Sicherheitsstatus, Handelsknoten |
-| `tools/` | Die 18 MCP-Tools und gemeinsame Hilfen (`common.py`: Antwort-Hülle, Charakterauswahl, Zeitbudget, Fehlerübersetzung) |
+| `fitting.py` | EFT → ESI-Fitting: Slot je Modul über Dogma-Effekte, Flags, Slotprüfung (inkl. T3-Subsysteme) |
+| `writes.py` | Schutz für Schreibaktionen: Rate-Limit je Charakter, Liste der selbst angelegten Fittings (SQLite) |
+| `tools/` | Die 23 MCP-Tools und gemeinsame Hilfen (`common.py`: Antwort-Hülle, Charakterauswahl, Zeitbudget, Fehlerübersetzung) |
 | `web.py` | Bearer- und Access-Log-Middleware, Auth- und Health-Routen |
 | `services.py`, `app.py` | Zusammenbau, Start/Stopp, Einstiegspunkt `eve-mcp` |
 
@@ -107,7 +109,7 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
 ### 1.4 Token-Lebenszyklus
 
 1. **Login:** `/auth/login` erzeugt `state` und PKCE-Verifier (S256), merkt sie sich 10 Minuten
-   (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 61 Scopes aus `sso.SCOPES` weiter.
+   (höchstens 50 offene Anmeldungen) und leitet zu `login.eveonline.com` mit allen 63 Scopes aus `sso.SCOPES` weiter.
 2. **Callback:** `state` wird einmalig eingelöst, der Code mit Client-ID/Secret (HTTP Basic) gegen
    Tokens getauscht. Das Access-Token (JWT) wird mit den JWKS von EVE SSO geprüft: Signatur, Ablauf,
    `iss`, `aud` (Client-ID und `EVE Online`) und `sub = CHARACTER:EVE:<id>`.
@@ -127,7 +129,8 @@ folgt eine Teilantwort statt eines Timeouts in Claude.
 
 ## 2. Tool-Referenz
 
-Alle Tools außer `set_waypoint` sind als nur lesend gekennzeichnet (`readOnlyHint`). Jedes
+Alle Tools außer den Aktionen im Spiel (siehe unten) sind als nur lesend gekennzeichnet (`readOnlyHint`).
+Fehlermeldungen beginnen mit einem Code (`missing_scope:`, `unresolved_items:` …). Jedes
 Charakter-Tool prüft vor dem ESI-Aufruf, ob der Charakter die nötigen Scopes erteilt hat
 (`capabilities.TOOL_SCOPES`), und nennt sonst den fehlenden Scope. `character` ist bei allen
 Charakter-Tools optional: Name (ohne Groß-/Kleinschreibung) oder Character-ID; leer = erster
@@ -184,8 +187,33 @@ gewählten Charakter ausgefüllt; eine fremde `character_id` wird abgelehnt. Die
 und `datasource` sind verboten. Paginierte Routen ohne `page` werden komplett geholt (Zeitbudget
 5 s). Corp-Routen liefern ohne passende Corporation-Rolle ESI 403; die Meldung sagt das.
 
-**`set_waypoint`** ist die einzige schreibende Aktion (`readOnlyHint: false`,
-`destructiveHint: false`). Wirkung nur, wenn der Charakter im Spiel eingeloggt ist.
+### Aktionen im Spiel
+
+| Tool | Parameter | Ausgabe (Auszug) | ESI | Scope |
+|---|---|---|---|---|
+| `set_waypoint` | `destination` (Pflicht), `character`, `clear_other_waypoints`, `add_to_beginning` | `destination`, `destination_id`, gesetzte Optionen | `POST /ui/autopilot/waypoint` | `esi-ui.write_waypoint.v1` |
+| `save_fitting` | `eft` (Pflicht), `name` (≤ 50), `description` (≤ 500), `character` | `fitting_id`, `name`, `ship`, `item_count`, `slots` (belegt/verfügbar) | `POST /characters/{id}/fittings` | `esi-fittings.write_fittings.v1` |
+| `delete_fitting` | `fitting_id` (Pflicht), `character` | `fitting_id`, `name`, `deleted` | `DELETE /characters/{id}/fittings/{fitting_id}` | `esi-fittings.write_fittings.v1` |
+| `open_market_window` | `item` (Name oder Type-ID, Pflicht), `character` | `item`, `type_id`, `opened` | `POST /ui/openwindow/marketdetails` | `esi-ui.open_window.v1` |
+| `open_info_window` | `target` (Name oder ID, Pflicht), `character` | `target`, `target_id`, `opened` | `POST /ui/openwindow/information` | `esi-ui.open_window.v1` |
+| `open_contract_window` | `contract_id` (Pflicht), `character` | `contract_id`, `opened` | `POST /ui/openwindow/contract` | `esi-ui.open_window.v1` |
+
+Gemeinsame Regeln: `readOnlyHint: false` (nur `delete_fitting` mit `destructiveHint: true`);
+Beschreibung beginnt mit „SCHREIBT ins Spiel“ bzw. „ÖFFNET ein Fenster im Client“ und verlangt einen
+ausdrücklichen Wunsch des Nutzers; höchstens 10 Aktionen pro Minute je Charakter (`rate_limited`,
+gezählt vor dem ESI-Aufruf); jede Aktion steht mit Tool, Charakter und Ziel im Log, Tokens nie.
+Schreibende ESI-Aufrufe werden nie automatisch wiederholt (kein doppeltes Fitting nach Timeout).
+Wegpunkte und Fenster wirken nur bei eingeloggtem Charakter, ESI antwortet trotzdem mit 204.
+
+**Regeln von `save_fitting`:** Der EFT-Text wird mit dem Parser von `check_fit` gelesen. Der Slot
+eines Moduls ergibt sich aus seinen Dogma-Effekten (11 Low, 13 Mid, 12 High, 2663 Rig, 3772
+Subsystem); die Flags werden der Reihe nach vergeben (`LoSlot0` …). Drohnen kommen in die
+`DroneBay`, Fighter in die `FighterBay`, alles andere aus dem Frachtraum-Teil sowie die in Module
+geladene Munition (ein Stück je Modul) in den `Cargo`. Geprüft wird nur die Anzahl je Slotart gegen
+die Slots des Schiffs (bei T3 zusätzlich die Slot-Modifikatoren der Subsysteme) – nicht CPU,
+Powergrid, Hardpoints oder Rig-Größe. Ein unbekannter Name (`unresolved_items`) oder zu viele Module
+(`too_many_modules`) verhindern das Speichern ganz. Die angelegte `fitting_id` speichert der Server
+in SQLite (`mcp_fittings`); `delete_fitting` löscht nur diese (`not_own_fitting` sonst).
 
 Bei `get_market_prices` gilt im Hub-Modus nur die Hub-Station (z. B. Jita IV – Moon 4 – Caldari
 Navy Assembly Plant); mit `region` zählen alle Orders der Region. `region` hat Vorrang vor `hub`.
@@ -206,7 +234,7 @@ Navy Assembly Plant); mit `region` zählen alle Orders der Region. `region` hat 
 | Personenbezug durch IP-Adressen | IPs in App- und nginx-Logs gekürzt (IPv4 /24, IPv6 /48) |
 | Ausbruch aus dem Container | Non-root (UID 10001), Read-only-Root-FS, nur `/data` und tmpfs `/tmp` beschreibbar, `no-new-privileges`, alle Capabilities entfernt |
 | Direkter Zugriff am Proxy vorbei | Port nur auf `127.0.0.1`; Host-Prüfung des MCP-SDK (DNS-Rebinding-Schutz) |
-| Ungewollte Änderungen im Spiel | Lesende Scopes plus `esi-ui.write_waypoint.v1`; einzige ändernde Aktion ist `set_waypoint` (als nicht nur lesend gekennzeichnet, Claude fragt je nach Einstellung nach). Übrige POSTs an ESI sind Abfragen (`/universe/ids`, `/universe/names`, `/route`, `/assets/names`). `write_contacts` wird nicht angefordert. `esi_get` kennt nur GET-Routen |
+| Ungewollte Änderungen im Spiel | Lesende Scopes plus drei schreibende (Wegpunkt, Fittings, Fenster). Die sechs Aktions-Tools sind als nicht nur lesend gekennzeichnet (Claude fragt je nach Einstellung nach), auf 10 pro Minute je Charakter begrenzt und protokolliert. `delete_fitting` löscht nur Fittings, die der Server selbst angelegt hat – ein geleakter Token kann keine eigenen Fits zerstören. Kein Kauf, Verkauf, Vertrag, Mail oder Item-Bewegung. Übrige POSTs an ESI sind Abfragen (`/universe/ids`, `/universe/names`, `/route`, `/assets/names`). `write_contacts` wird nicht angefordert. `esi_get` kennt nur GET-Routen |
 | Verwundbare Abhängigkeiten oder Basis-Image | Dependabot (Python, Docker, Actions), täglicher Update-Lauf, wöchentlicher Neubau mit aktuellem Basis-Image, CI vor jedem Deploy |
 | Kompromittierter Update-Mechanismus | Kein Docker-Socket im Container; der Server baut selbst aus `main`, nur Fast-Forward, nur bei grüner CI; Rollback bei fehlgeschlagenem Healthcheck |
 | Schadcode über `main` (gekaperter GitHub-Account, manipulierte GitHub Action im Auto-Merge) | `update.sh` läuft als root: Änderungen an `docker-compose.yml` und `deploy/` werden nie automatisch übernommen, sondern brauchen `ALLOW_DEPLOY_CHANGES=1`. Übriger Code läuft nur im gehärteten Container (Zugriff auf die eigenen EVE-Tokens bleibt möglich: lesend plus Wegpunkte). GitHub-Account mit 2FA schützen. Offen: GitHub Actions sind per Versions-Tag statt Commit-SHA gepinnt |
@@ -334,7 +362,7 @@ geprüft und die Tests (auch `-m live`) mit dem neuen Wert gelaufen sind.
 
 ## 5. Abweichungen von der Spec
 
-Gegenüber SPEC v1.0 (16.12.2026). Alle Punkte sind in [SPEC v1.1](docs/SPEC.md) übernommen; die
+Gegenüber SPEC v1.0 (16.12.2026). Alle Punkte sind in [SPEC v1.2](docs/SPEC.md) übernommen; die
 Tabelle bleibt als Nachweis, was sich warum geändert hat.
 
 | Thema | SPEC v1.0 | Umsetzung | Begründung |
@@ -342,6 +370,7 @@ Tabelle bleibt als Nachweis, was sich warum geändert hat.
 | Statische Spieldaten | ESI `/universe/*`, `/dogma/*` | Lokale Kopie der SDE von `sde.evetech.net` in SQLite | Fenris Creations hat die statischen `/universe`-Routen mit dem Compatibility-Date `2026-11-19` entfernt; Details in [DESIGN.md §8](docs/DESIGN.md#8-statische-spieldaten-sde-api-statt-esi-universe-abweichung-von-spec) |
 | Stationsnamen | – | weiter über ESI `/universe/names` | stehen nicht in der SDE |
 | Container-Image | optional über GHCR | Server baut selbst | Ein Server, keine zusätzliche Registry nötig ([DESIGN.md §5](docs/DESIGN.md#5-automatische-aktualisierung)) |
-| Scopes | 19 lesende (§4.2) | 61 inkl. `esi-ui.write_waypoint.v1` | Entscheidung Betreiber ([DESIGN.md §10](docs/DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
+| Scopes | 19 lesende (§4.2) | 61 inkl. `esi-ui.write_waypoint.v1` (v1.1), 63 mit Fittings und Fenstern (v1.2) | Entscheidung Betreiber ([DESIGN.md §10](docs/DESIGN.md#10-erweiterte-scopes-und-wegpunkte-entscheidung-betreiber-2026-12-17)) |
 | Wegpunkte | Nicht-Ziel (§11) | Tool `set_waypoint` | dito |
 | Generischer ESI-Zugriff | Phase 2 | `esi_get` schon jetzt | dito |
+| Fittings speichern, Client-Fenster | Nicht-Ziel (§11) | `save_fitting`, `delete_fitting`, `open_*_window`; 63 Scopes | Entscheidung Betreiber ([DESIGN.md §11](docs/DESIGN.md#11-fittings-und-client-fenster-entscheidung-betreiber-2026-12-21)) |

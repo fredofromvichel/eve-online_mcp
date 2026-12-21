@@ -250,13 +250,23 @@ async def test_tool_reports_sde_not_ready(empty_sde_server: MCPServer, router: r
         await empty_sde_server.call_tool("get_skills", {})
 
 
+WRITE_TOOLS = {
+    "set_waypoint", "save_fitting", "delete_fitting",
+    "open_market_window", "open_info_window", "open_contract_window",
+}  # fmt: skip
+
+
 async def test_all_tools_read_only(server: MCPServer) -> None:
     tools = await server.list_tools()
     assert tools
     for tool in tools:
         assert tool.annotations is not None, tool.name
-        assert tool.annotations.destructive_hint is not True, tool.name
         assert tool.description, tool.name
-        # einzige Ausnahme (DESIGN §10): Wegpunkt setzen verändert den Autopiloten im Spiel
-        assert tool.annotations.read_only_hint is (tool.name != "set_waypoint"), tool.name
-    assert "set_waypoint" in {tool.name for tool in tools}
+        # Ausnahmen (DESIGN §10, §11): Wegpunkt, Fittings, Client-Fenster
+        assert tool.annotations.read_only_hint is (tool.name not in WRITE_TOOLS), tool.name
+        if tool.name not in WRITE_TOOLS:
+            continue
+        assert tool.description.startswith(("SCHREIBT ins Spiel", "ÖFFNET ein Fenster im Client")), tool.name
+        assert "Nur auf ausdrücklichen Wunsch des Nutzers aufrufen" in " ".join(tool.description.split())
+        assert tool.annotations.destructive_hint is (tool.name == "delete_fitting"), tool.name
+    assert WRITE_TOOLS <= {tool.name for tool in tools}
