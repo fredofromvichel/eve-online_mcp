@@ -177,3 +177,24 @@ def test_not_ready_raises(db: Database) -> None:
     assert not sde.is_ready()
     with pytest.raises(SdeNotReady):
         sde.get_type(34)
+
+
+def test_type_effects(loaded: Sde) -> None:
+    assert {12, 16} <= loaded.type_effects(569)  # Heavy Ion Blaster I: hiPower, online
+    assert 2663 in loaded.type_effects(31047)  # Rig
+    assert loaded.type_effects(34) == frozenset()  # Tritanium ohne Dogma-Eintrag
+
+
+def test_old_schema_without_effects_forces_dogma_reimport(tmp_path: Path) -> None:
+    """Bestehende Datenbank aus Version 0.1 ohne Effekt-Spalte: typeDogma muss neu geladen werden."""
+    database = Database(tmp_path / "old.sqlite3")
+    ensure_schema(database)
+    load_fixture_sde(database)
+    database.execute("ALTER TABLE sde_type_dogma DROP COLUMN effects")
+    ensure_schema(database)
+    columns = {r["name"] for r in database.query("PRAGMA table_info(sde_type_dogma)")}
+    assert "effects" in columns
+    stored = {r["table_name"] for r in database.query("SELECT table_name FROM sde_meta")}
+    assert "typeDogma" not in stored
+    assert "types" in stored
+    assert Sde(database).is_ready() is False

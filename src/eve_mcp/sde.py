@@ -44,7 +44,9 @@ CREATE TABLE IF NOT EXISTS sde_types (
     published INTEGER NOT NULL, volume REAL, market_group_id INTEGER
 );
 CREATE INDEX IF NOT EXISTS sde_types_name ON sde_types(name_lower);
-CREATE TABLE IF NOT EXISTS sde_type_dogma (type_id INTEGER PRIMARY KEY, attributes TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sde_type_dogma (
+    type_id INTEGER PRIMARY KEY, attributes TEXT NOT NULL, effects TEXT NOT NULL DEFAULT '[]'
+);
 CREATE TABLE IF NOT EXISTS sde_groups (
     group_id INTEGER PRIMARY KEY, name TEXT NOT NULL, category_id INTEGER, published INTEGER NOT NULL
 );
@@ -79,6 +81,12 @@ Row = tuple[Any, ...]
 
 def ensure_schema(db: Database) -> None:
     db.executescript(SCHEMA)
+    columns = {row["name"] for row in db.query("PRAGMA table_info(sde_type_dogma)")}
+    if "effects" not in columns:
+        # Datenbank aus Version 0.1: Effekte fehlen, typeDogma beim nächsten Sync neu laden
+        with db.transaction() as conn:
+            conn.execute("ALTER TABLE sde_type_dogma ADD COLUMN effects TEXT NOT NULL DEFAULT '[]'")
+            conn.execute("DELETE FROM sde_meta WHERE table_name = 'typeDogma'")
 
 
 def _en(value: Any) -> str | None:
@@ -105,7 +113,8 @@ def _type_row(r: dict[str, Any]) -> Row | None:
 
 def _dogma_row(r: dict[str, Any]) -> Row:
     attrs = {str(a["attributeID"]): a["value"] for a in r.get("dogmaAttributes", [])}
-    return (r["typeID"], json.dumps(attrs))
+    effects = sorted(int(e["effectID"]) for e in r.get("dogmaEffects", []))
+    return (r["typeID"], json.dumps(attrs), json.dumps(effects))
 
 
 def _group_row(r: dict[str, Any]) -> Row:
@@ -169,7 +178,7 @@ TABLE_SPECS: dict[str, _TableSpec] = {
         ("type_id", "name", "name_lower", "group_id", "published", "volume", "market_group_id"),
         _type_row,
     ),
-    "typeDogma": _TableSpec("sde_type_dogma", ("type_id", "attributes"), _dogma_row),
+    "typeDogma": _TableSpec("sde_type_dogma", ("type_id", "attributes", "effects"), _dogma_row),
     "groups": _TableSpec("sde_groups", ("group_id", "name", "category_id", "published"), _group_row),
     "categories": _TableSpec("sde_categories", ("category_id", "name", "published"), _category_row),
     "dogmaAttributes": _TableSpec(
@@ -481,6 +490,14 @@ class Sde:
         if row is None:
             return {}
         return {int(k): float(v) for k, v in json.loads(row["attributes"]).items()}
+
+    def type_effects(self, type_id: int) -> frozenset[int]:
+        """Dogma-Effekt-IDs eines Typs (z. B. 11 loPower, 12 hiPower, 13 medPower, 2663 Rig)."""
+        self._check()
+        row = self._db.query_one("SELECT effects FROM sde_type_dogma WHERE type_id = ?", (type_id,))
+        if row is None:
+            return frozenset()
+        return frozenset(int(e) for e in json.loads(row["effects"]))
 
     def get_attributes(self, ids: Iterable[int]) -> dict[int, SdeAttribute]:
         self._check()

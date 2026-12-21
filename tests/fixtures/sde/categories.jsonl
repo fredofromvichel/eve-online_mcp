@@ -4,3 +4,4 @@
 {"categoryID": 8, "name": {"de": "Ladung", "en": "Charge", "es": "Carga", "fr": "Charge", "ja": "チャージ", "ko": "차지", "ru": "Заряд", "zh": "弹药"}, "published": true}
 {"categoryID": 16, "iconID": 33, "name": {"de": "Skill", "en": "Skill", "es": "Habilidad", "fr": "Compétence", "ja": "スキル", "ko": "스킬", "ru": "Навык", "zh": "技能"}, "published": true}
 {"categoryID": 18, "iconID": 0, "name": {"de": "Drohne", "en": "Drone", "es": "Dron", "fr": "Drone", "ja": "ドローン", "ko": "드론", "ru": "Дрон", "zh": "无人机"}, "published": true}
+{"categoryID":32,"name":{"de":"Untersystem","en":"Subsystem","es":"Subsistema","fr":"Sous-système","ja":"サブシステム","ko":"서브시스템","ru":"Подсистема","zh":"子系统"},"published":true}
